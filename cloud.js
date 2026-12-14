@@ -1,161 +1,227 @@
-/* ============================================================
- * cloud.js - 云端存储层（GitHub Gist 同步）
- * ------------------------------------------------------------
- * 目标：同一账号跨设备共享数据（投递/测评/面试/Offer/隐藏offer）
- * 原理：
- *   - 每个账号的数据打包为 JSON，存入一个「私有 Gist」
- *   - 用户提供自己的 GitHub PAT（仅需 gist 权限），存于浏览器 localStorage（按账号隔离）
- *   - 数据变更 -> 防抖推送 Gist；页面加载 -> 拉取 Gist 合并
- *   - 未绑定 PAT 时完全回退 localStorage（现有功能不受影响）
- * 注意：PAT 只存浏览器本地，绝不写入代码/仓库/服务器
- * ============================================================ */
-(function(){
-  /* 注意：云同步隔离键用「用户名」而非 uid！
-     uid 每次注册随机生成（跨设备同一账号 uid 不同），
-     用 uid 会导致跨设备无法找到同一份 Gist -> 同步失效。
-     用户名在同一账号的所有设备上一致，是唯一可靠的关联键。 */
-  const CFG_PREFIX = 'qiuzhao27_cloud_';   // qiuzhao27_cloud_<username> = {token, gistId, lastSync}
-  const DATA_KEY = 'data.json';
-  let _timer = null;
+// 本地按 uid 隔离，跨设备通过相同用户名在自己的 GitHub 账户中查找非公开 Gist。
+window.Cloud = (() => {
+  'use strict';
 
-  /* ---------- 配置存取（按用户名隔离） ---------- */
-  function userName(){ return (window.CURRENT_USER && CURRENT_USER.username) ? CURRENT_USER.username : 'anon'; }
-  function cfgKey(){ return CFG_PREFIX + userName(); }
-  function getCfg(){ try{ return JSON.parse(localStorage.getItem(cfgKey())) || null; }catch(e){ return null; } }
-  function setCfg(c){ try{ localStorage.setItem(cfgKey(), JSON.stringify(c)); }catch(e){} }
+  const fileName = 'data.json';
+  const conflictMessage = '其他设备更改了云端数据，已暂停上传。手动拉取会覆盖本地相应记录。';
+  const bases = Object.values(Auth.dataKeys);
+  const format = ts => ts ? new Date(ts).toLocaleString('zh-CN', { hour12: false }) : '--';
+  const failure = msg => ({ ok: false, msg });
+  let timer;
+  let generation = 0;
+  let queue = Promise.resolve();
 
-  /* ---------- 打包 / 解包账号数据 ---------- */
-  // 收集当前账号在 localStorage 中的全部数据 key（按 uid 隔离，内容为逻辑键）
-  function collectData(){
-    const uid = window.CURRENT_USER ? CURRENT_USER.uid : 'anon';
-    const keys = ['qiuzhao27_track_v1','qiuzhao27_entries_v1','qiuzhao27_hided_v1'];
-    const out = {};
-    keys.forEach(base=>{
-      const k = base + '_' + uid;
-      const v = localStorage.getItem(k);
-      if(v !== null) out[base] = v;
-    });
-    out['_uid'] = uid;
-    out['_user'] = userName();
-    out['_ts'] = Date.now();
-    return out;
+  function activeUser() {
+    const user = Auth.currentUser();
+    if (window.CURRENT_USER && user?.uid !== window.CURRENT_USER.uid) return null;
+    return user;
   }
-  // 把云端数据写回 localStorage（写入「当前设备」的 uid 下，实现跨设备迁移）
-  function applyData(data, merge){
-    if(!data || typeof data !== 'object') return;
-    const uid = window.CURRENT_USER ? CURRENT_USER.uid : 'anon';
-    const keys = ['qiuzhao27_track_v1','qiuzhao27_entries_v1','qiuzhao27_hided_v1'];
-    keys.forEach(base=>{
-      const k = base + '_' + uid;
-      if(data[base] === undefined) return;
-      if(merge){
-        const local = localStorage.getItem(k);
-        if(local === null || local === undefined){ localStorage.setItem(k, data[base]); }
-        // 本地已有则保留本地（个人工具：以本机最近操作优先）
-      } else {
-        localStorage.setItem(k, data[base]);
+
+  function config(user) {
+    if (!user) return null;
+    try {
+      const cfg = JSON.parse(localStorage.getItem(Auth.cloudKey(user)));
+      return cfg?.token && cfg.gistId ? cfg : null;
+    } catch { return null; }
+  }
+
+  // 网络请求期间可能退出、切换账户、重新绑定或解除绑定。
+  function check(user, version, cfg) {
+    if (activeUser()?.uid !== user.uid || generation !== version) throw new Error('账户或绑定已变更');
+    const current = config(user);
+    if (cfg && (current?.token !== cfg.token || current.gistId !== cfg.gistId)) {
+      throw new Error('绑定已变更');
+    }
+    return current;
+  }
+
+  function collect(user) {
+    const data = { _uid: user.uid, _user: user.username, _ts: Date.now() };
+    for (const base of bases) {
+      const raw = localStorage.getItem(Auth.userKey(base, user));
+      if (raw !== null) data[base] = raw;
+    }
+    return data;
+  }
+
+  function edited(user, snapshot) {
+    return bases.some(base => localStorage.getItem(Auth.userKey(base, user)) !== (snapshot[base] ?? null));
+  }
+
+  function files(data) {
+    return { [fileName]: { content: JSON.stringify(data) } };
+  }
+
+  function parseSnapshot(gist, user) {
+    const file = gist.files?.[fileName];
+    if (gist.public !== false || !file?.content || file.truncated) throw new Error('需要完整的非公开 Gist 数据');
+    const data = JSON.parse(file.content);
+    if (!data || typeof data !== 'object' || Array.isArray(data) ||
+        (data._user !== undefined && data._user !== user.username)) {
+      throw new Error('云端数据格式或账户不匹配');
+    }
+    for (const base of bases) {
+      if (data[base] === undefined) continue;
+      const value = JSON.parse(data[base]);
+      if (typeof data[base] !== 'string' || !value || typeof value !== 'object' ||
+          Array.isArray(value) !== (base !== Auth.dataKeys.track)) {
+        throw new Error('云端数据格式错误');
       }
-    });
+    }
+    return data;
   }
 
-  /* ---------- Gist API ---------- */
-  function api(url, opts, token){
-    return fetch(url, Object.assign({
+  async function api(token, path, method = 'GET', body) {
+    const response = await fetch('https://api.github.com' + path, {
+      method,
       headers: {
-        'Authorization': 'Bearer ' + token,
-        'Accept': 'application/vnd.github+json',
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/vnd.github+json',
         'Content-Type': 'application/json',
-        'User-Agent': 'qiuzhao27-cloud'
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const messages = { 401: 'Token 无效或已过期', 403: '请求受限，请检查 gist 权限和用量', 404: 'Gist 不存在' };
+      throw new Error(messages[response.status] || 'GitHub API ' + response.status);
+    }
+    return response.json();
+  }
+
+  async function bind(token) {
+    token = (token || '').trim();
+    if (!token) return failure('请填写 GitHub PAT');
+    const user = activeUser();
+    if (!user) return failure('请重新登录');
+    const version = ++generation;
+    try {
+      const account = await api(token, '/user');
+      const description = 'qiuzhao27-' + user.username;
+      let gist;
+      for (let page = 1; !gist; page++) {
+        check(user, version);
+        const list = await api(token, '/gists?per_page=100&page=' + page);
+        gist = list.find(g => g.description === description && g.public === false);
+        if (list.length < 100) break;
       }
-    }, opts||{})).then(r=>{
-      if(r.status === 401) throw new Error('Token 无效或已过期');
-      if(r.status === 403) throw new Error('Token 权限不足（需要 gist 权限）');
-      if(r.status === 404) throw new Error('Gist 不存在');
-      if(!r.ok) throw new Error('GitHub API ' + r.status);
-      return r.status === 204 ? null : r.json();
+      check(user, version);
+      const existing = !!gist;
+      const data = collect(user);
+      if (existing) {
+        // 无法读取或格式损坏时保留原绑定。成功后仍须手动拉取，才可覆盖这份 Gist。
+        parseSnapshot(await api(token, '/gists/' + encodeURIComponent(gist.id)), user);
+      } else {
+        gist = await api(token, '/gists', 'POST', { description, public: false, files: files(data) });
+      }
+      check(user, version);
+      const cfg = { token, gistId: gist.id, boundUser: account.login, needsPull: existing,
+        lastSync: existing ? null : Date.now(), revision: existing ? null : data._ts };
+      localStorage.setItem(Auth.cloudKey(user), JSON.stringify(cfg));
+      if (!existing && edited(user, data)) schedulePush();
+      return { ok: true, gistId: gist.id, user: account.login, existing };
+    } catch (error) { return failure(error.message); }
+  }
+
+  // 同一页面串行执行拉取和推送，防止较慢的旧请求覆盖新数据。
+  function enqueue(action) {
+    const user = activeUser();
+    const binding = config(user);
+    if (!binding) return Promise.resolve(failure('未绑定云同步'));
+    const version = generation;
+    const current = () => check(user, version, binding);
+    queue = queue.then(async () => {
+      const cfg = current();
+      return action(user, cfg, '/gists/' + encodeURIComponent(cfg.gistId), current);
+    }).catch(error => failure(error.message));
+    return queue;
+  }
+
+  function finish(user, cfg, snapshot, changes = []) {
+    cfg.lastSync = Date.now();
+    cfg.revision = snapshot._ts;
+    Auth.writeBatch([...changes, [Auth.cloudKey(user), JSON.stringify(cfg)]]);
+    return { ok: true, changed: changes.length > 0, syncAt: format(cfg.lastSync) };
+  }
+
+  async function push() {
+    const result = await enqueue(async (user, cfg, path, current) => {
+      if (cfg.needsPull) return failure('请先手动拉取已有云端数据');
+      const data = collect(user);
+      await api(cfg.token, path, 'PATCH', { files: files(data) });
+      const latest = current();
+      if (!edited(user, data)) delete latest.pending;
+      return finish(user, latest, data);
+    });
+    return result.ok;
+  }
+
+  function pull(merge = true) {
+    return enqueue(async (user, cfg, path, current) => {
+      if (merge && cfg.needsPull) return failure(cfg.conflict ? conflictMessage : '请先手动拉取已有云端数据');
+      const before = collect(user);
+      const data = parseSnapshot(await api(cfg.token, path), user);
+      const latest = current();
+      if (!merge) {
+        if (edited(user, before)) return failure('本地数据已更改，请核对后重新拉取');
+        delete latest.pending;
+        delete latest.needsPull;
+        delete latest.conflict;
+      }
+      const changes = [];
+      for (const base of bases) {
+        const key = Auth.userKey(base, user);
+        const local = localStorage.getItem(key);
+        if (data[base] === undefined || data[base] === local) continue;
+        // 自动拉取只补缺失项。手动拉取才允许以云端覆盖已有项。
+        if (!merge || local === null) {
+          changes.push([key, data[base]]);
+        } else if (latest.revision && data._ts && latest.revision !== data._ts) {
+          // 上次同步后远端也有改动。暂停自动补推，避免旧快照覆盖另一台设备的数据。
+          latest.needsPull = latest.conflict = true;
+          localStorage.setItem(Auth.cloudKey(user), JSON.stringify(latest));
+          return failure(conflictMessage);
+        }
+      }
+      const result = finish(user, latest, data, changes);
+      if (latest.pending) schedulePush();
+      return result;
     });
   }
 
-  /* ---------- 绑定：验证 token 并创建/复用私有 gist（按用户名关联） ---------- */
-  async function bind(token){
-    token = (token||'').trim();
-    if(!token) return {ok:false, msg:'请填写 GitHub PAT'};
-    const uname = userName();
-    try{
-      // 1) 验证 token
-      const user = await api('https://api.github.com/user', {method:'GET'}, token);
-      // 2) 查询该账号已绑定的 gist（按描述 qiuzhao27-<用户名> 查找——跨设备用同一用户名即找到同一份）
-      const gists = await api('https://api.github.com/gists?per_page=100', {method:'GET'}, token);
-      let gist = (gists||[]).find(g=>g.description === ('qiuzhao27-' + uname));
-      // 3) 不存在则创建私有 gist
-      if(!gist){
-        gist = await api('https://api.github.com/gists', {
-          method:'POST',
-          body: JSON.stringify({
-            description: 'qiuzhao27-' + uname,
-            public: false,
-            files: { [DATA_KEY]: { content: JSON.stringify(collectData()) } }
-          })
-        }, token);
-      }
-      setCfg({token: token, gistId: gist.id, boundUser: user.login, lastSync: Date.now()});
-      return {ok:true, gistId: gist.id, user: user.login};
-    }catch(e){
-      return {ok:false, msg: e.message};
+  function schedulePush() {
+    const user = activeUser();
+    const cfg = config(user);
+    if (!cfg || cfg.needsPull) return;
+    // 在防抖结束前跳转或断网，下次打开页面拉取成功后仍能补推。
+    let stored = true;
+    if (!cfg.pending) {
+      cfg.pending = true;
+      try { localStorage.setItem(Auth.cloudKey(user), JSON.stringify(cfg)); } catch { stored = false; }
     }
+    const version = generation;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      try {
+        const current = check(user, version, cfg);
+        if (current.pending || !stored) push();
+      } catch { /* 旧账户的计时器失效 */ }
+    }, 2500);
   }
 
-  /* ---------- 推送：本地数据 -> Gist（防抖） ---------- */
-  function schedulePush(){
-    if(_timer) clearTimeout(_timer);
-    _timer = setTimeout(()=>{ push(); }, 2500);
-  }
-  async function push(){
-    const cfg = getCfg();
-    if(!cfg || !cfg.token || !cfg.gistId) return false;
-    const uid = window.CURRENT_USER ? CURRENT_USER.uid : 'anon';
-    const data = collectData();
-    try{
-      await api('https://api.github.com/gists/' + cfg.gistId, {
-        method:'PATCH',
-        body: JSON.stringify({ files: { [DATA_KEY]: { content: JSON.stringify(data) } } })
-      }, cfg.token);
-      cfg.lastSync = Date.now();
-      setCfg(cfg);
-      return true;
-    }catch(e){ return false; }
+  function unbind() {
+    const user = activeUser();
+    if (!user) return false;
+    generation++;
+    clearTimeout(timer);
+    try { localStorage.removeItem(Auth.cloudKey(user)); return true; } catch { return false; }
   }
 
-  /* ---------- 拉取：Gist -> 本地（登录后调用，合并策略） ---------- */
-  async function pull(merge){
-    const cfg = getCfg();
-    if(!cfg || !cfg.token || !cfg.gistId) return {ok:false, msg:'未绑定云同步'};
-    try{
-      const gist = await api('https://api.github.com/gists/' + cfg.gistId, {method:'GET'}, cfg.token);
-      const content = gist.files && gist.files[DATA_KEY] ? gist.files[DATA_KEY].content : null;
-      if(content){
-        const data = JSON.parse(content);
-        applyData(data, merge !== false);
-      }
-      cfg.lastSync = Date.now();
-      setCfg(cfg);
-      return {ok:true, syncAt: new Date(cfg.lastSync).toLocaleString('zh-CN',{hour12:false})};
-    }catch(e){
-      return {ok:false, msg: e.message};
-    }
+  function status() {
+    const cfg = config(activeUser());
+    return cfg ? { bound: true, user: cfg.boundUser, syncAt: format(cfg.lastSync),
+      pending: !!cfg.pending, needsPull: !!cfg.needsPull, conflict: !!cfg.conflict }
+      : { bound: false };
   }
 
-  /* ---------- 解除绑定 ---------- */
-  function unbind(){
-    try{ localStorage.removeItem(cfgKey()); }catch(e){}
-  }
-
-  /* ---------- 状态 ---------- */
-  function status(){
-    const cfg = getCfg();
-    if(!cfg) return {bound:false};
-    return {bound:true, user: cfg.boundUser, syncAt: cfg.lastSync ? new Date(cfg.lastSync).toLocaleString('zh-CN',{hour12:false}) : '--'};
-  }
-
-  window.Cloud = { bind, unbind, push, pull, schedulePush, status };
+  return { bind, unbind, push, pull, schedulePush, status };
 })();

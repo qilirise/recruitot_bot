@@ -36,7 +36,7 @@ h1{font-size:22px;margin-bottom:6px}
 <body>
 <div class="wrap">
   <h1>👥 账户管理</h1>
-  <div class="sub">管理本浏览器中的账户。删除多余账户并隔离「zhenghh02」的数据。</div>
+  <div class="sub">管理本浏览器中的账户，保留名单内的账户及其独立数据。</div>
 
   <div class="notice">⚠️ <b>提示</b>：本页只操作<u>当前浏览器</u>的 localStorage。删除的账户数据无法恢复，请谨慎操作。</div>
 
@@ -46,22 +46,20 @@ h1{font-size:22px;margin-bottom:6px}
       <thead><tr><th>用户名</th><th>注册时间</th><th>状态</th></tr></thead>
       <tbody id="userList"></tbody>
     </table>
-    <div class="hint" id="noZhenghh" style="display:none;color:var(--red);font-weight:700">
-      ⚠️ 未找到「zhenghh02」账户！请先<a href="login.html" style="color:var(--primary)">去登录页注册 zhenghh02</a>，再回来清理。
+    <div class="hint" id="loginHint" style="display:none;color:var(--red);font-weight:700">
+      ⚠️ 仅保留名单中的账户可以清理。切换账户时，请先在首页退出登录。
     </div>
   </div>
 
   <div class="card">
     <h2>🗑️ 清理操作</h2>
     <p style="font-size:13.5px;color:var(--gray);margin-bottom:12px">
-      点击下方按钮将：<br>
-      ① 删除除 <b>zhenghh02</b> 外所有账户（张三、test、A用户、B用户…）<br>
-      ② 清除这些账户的投递/测评/面试/Offer 数据<br>
-      ③ 保留 zhenghh02 的数据并设为当前登录
+      ① 保留 <b id="keepNames"></b> 及其数据，保持当前登录。<br>
+      ② 删除其他账户及其投递、测评、面试、Offer 和隐藏记录。<br>
+      ③ 清除已删除账户在本机的云同步配置，云端文件不受影响。
     </p>
-    <button class="btn danger" id="cleanBtn" onclick="cleanOthers()">🗑️ 删除其他账户（保留 zhenghh02）</button>
-    <div class="ok-box" id="okBox"></div>
-    <div id="result"></div>
+    <button class="btn danger" id="cleanBtn" disabled>🗑️ 删除其他账户</button>
+    <div class="ok-box" id="okBox" role="status"></div>
   </div>
 
   <div class="card">
@@ -72,13 +70,14 @@ h1{font-size:22px;margin-bottom:6px}
 
 <script src="auth.js"></script>
 <script>
-// 保留账户列表（其余全部删除）
 const KEEP_LIST = ['zhenghh02', 'tszld'];
+const cleanBtn = document.getElementById('cleanBtn');
+document.getElementById('keepNames').textContent = KEEP_LIST.join('、');
 
 function render(){
   const users = Auth.getUsers();
   const tbody = document.getElementById('userList');
-  const me = Auth.currentUser();
+  const me = Auth.currentUser(users);
   if(!users.length){
     tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--gray);padding:16px">暂无账户，请先注册</td></tr>';
   } else {
@@ -92,56 +91,30 @@ function render(){
       </tr>`;
     }).join('');
   }
-  const hasKeep = users.some(u=>KEEP_LIST.includes(u.username));
-  document.getElementById('noZhenghh').style.display = hasKeep ? 'none' : 'block';
-  document.getElementById('cleanBtn').disabled = !hasKeep;
-  if(!hasKeep){ document.getElementById('cleanBtn').textContent = '⚠️ 请先注册 zhenghh02 或 tszld'; }
+  const allowed = me && KEEP_LIST.includes(me.username);
+  document.getElementById('loginHint').style.display = allowed ? 'none' : 'block';
+  cleanBtn.disabled = !allowed || users.every(u=>KEEP_LIST.includes(u.username));
 }
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-function cleanOthers(){
-  const users = Auth.getUsers();
-  const keep = users.filter(u=>KEEP_LIST.includes(u.username));
-  if(!keep.length){ alert('未找到保留账户（zhenghh02 / tszld），请先注册'); return; }
-  if(!confirm(`确定删除除 ${KEEP_LIST.join('、')} 外的所有账户及其数据？此操作不可恢复！`)) return;
-
-  const btn = document.getElementById('cleanBtn');
-  btn.disabled = true; btn.textContent = '清理中…';
-
-  const removed = [];
-  users.forEach(u=>{
-    if(KEEP_LIST.includes(u.username)) return;
-    removed.push(u.username);
-    // 删除该用户的数据 key
-    ['qiuzhao27_track_v1','qiuzhao27_entries_v1'].forEach(base=>{
-      try{ localStorage.removeItem(base + '_' + u.uid); }catch(e){}
-    });
-  });
-
-  // 更新用户列表：只保留名单内账户
-  const newUsers = users.filter(u=>KEEP_LIST.includes(u.username));
-  localStorage.setItem('qiuzhao27_users_v1', JSON.stringify(newUsers));
-
-  // 设第一个保留账户为当前登录（单独隔离）
-  const first = newUsers[0];
-  if(first){
-    localStorage.setItem('qiuzhao27_session_v1', JSON.stringify({
-      uid: first.uid, username: first.username, loginAt: Date.now()
-    }));
-  }
-
+cleanBtn.addEventListener('click', ()=>{
+  if(!confirm(`仅保留 ${KEEP_LIST.join('、')}，确认删除其他账户及其本地数据？此操作不可恢复！`)) return;
+  const result = Auth.cleanAccounts(KEEP_LIST);
+  if(!result.ok){ alert(result.msg); render(); return; }
   const ok = document.getElementById('okBox');
   ok.innerHTML = `✅ <b>清理完成！</b><br>
-    已删除账户：${removed.length ? removed.map(esc).join('、') : '（无）'}<br>
-    已保留：<b>${KEEP_LIST.map(esc).join('、')}</b>（数据独立隔离，已设为当前登录）<br>
+    已删除账户：${result.removed.map(esc).join('、')}<br>
+    已保留：<b>${result.kept.map(esc).join('、')}</b><br>
     <a href="index.html" style="color:var(--primary);font-weight:700">→ 进入看板</a>`;
   ok.classList.add('show');
 
   render();
-  btn.disabled = false; btn.textContent = '🗑️ 删除其他账户（保留 zhenghh02 / tszld）';
-}
+});
 
+window.addEventListener('storage', e=>{
+  if(!e.key || e.key === Auth.usersKey || e.key === Auth.sessionKey) render();
+});
 render();
 </script>
 </body>

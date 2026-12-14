@@ -52,25 +52,25 @@ body{font-family:"PingFang SC","Microsoft YaHei",-apple-system,sans-serif;backgr
     </div>
 
     <!-- 登录 -->
-    <div class="form show" id="formLogin">
-      <div class="row"><label>用户名</label><input type="text" id="loginName" placeholder="输入用户名" autocomplete="username"></div>
-      <div class="row"><label>密码</label><input type="password" id="loginPwd" placeholder="输入密码" autocomplete="current-password"></div>
-      <button class="btn-main" onclick="doLogin()">登 录</button>
-      <div class="msg" id="loginMsg"></div>
-    </div>
+    <form class="form show" id="formLogin">
+      <div class="row"><label for="loginName">用户名</label><input type="text" id="loginName" placeholder="输入用户名" autocomplete="username" required></div>
+      <div class="row"><label for="loginPwd">密码</label><input type="password" id="loginPwd" placeholder="输入密码" autocomplete="current-password" required></div>
+      <button class="btn-main" type="submit">登 录</button>
+      <div class="msg" id="loginMsg" role="status"></div>
+    </form>
 
     <!-- 注册 -->
-    <div class="form" id="formReg">
-      <div class="row"><label>用户名</label><input type="text" id="regName" placeholder="2-20位 中文/字母/数字/下划线" autocomplete="username"></div>
-      <div class="row"><label>密码</label><input type="password" id="regPwd" placeholder="至少 4 位" autocomplete="new-password"></div>
-      <div class="row"><label>确认密码</label><input type="password" id="regPwd2" placeholder="再次输入密码" autocomplete="new-password"></div>
-      <button class="btn-main" onclick="doRegister()">注册并登录</button>
-      <div class="msg" id="regMsg"></div>
-    </div>
+    <form class="form" id="formReg">
+      <div class="row"><label for="regName">用户名</label><input type="text" id="regName" placeholder="2-20位 中文/字母/数字/下划线" autocomplete="username" required></div>
+      <div class="row"><label for="regPwd">密码</label><input type="password" id="regPwd" placeholder="至少 4 位" autocomplete="new-password" required></div>
+      <div class="row"><label for="regPwd2">确认密码</label><input type="password" id="regPwd2" placeholder="再次输入密码" autocomplete="new-password" required></div>
+      <button class="btn-main" type="submit">注册并登录</button>
+      <div class="msg" id="regMsg" role="status"></div>
+    </form>
 
     <div class="tip">
-      数据保存在本浏览器中，每个账户独立。<br>
-      已有投递信息？首次注册会自动迁移到你的账户。
+      账户仅保存在本浏览器，请勿复用重要密码。<br>
+      首次注册会自动迁移本机已有的投递信息。
     </div>
   </div>
 
@@ -89,27 +89,22 @@ function switchTab(t){
 }
 function msg(el, text, ok){ el.textContent=text; el.className='msg '+(ok?'ok':'err'); }
 
-function doLogin(){
-  const name=$('loginName').value, pwd=$('loginPwd').value;
-  const r = Auth.login(name, pwd);
-  if(r.ok){ msg($('loginMsg'), '登录成功，正在进入…', true); setTimeout(()=>location.href='index.html', 400); }
-  else msg($('loginMsg'), r.msg, false);
+function submit(event){
+  event.preventDefault();
+  const register = event.currentTarget === $('formReg');
+  const prefix = register ? 'reg' : 'login';
+  const name = $(prefix + 'Name').value;
+  const password = $(prefix + 'Pwd').value;
+  const output = $(prefix + 'Msg');
+  if(register && password !== $('regPwd2').value) return msg(output, '两次密码不一致', false);
+  const result = register ? Auth.register(name, password) : Auth.login(name, password);
+  if(!result.ok) return msg(output, result.msg, false);
+  msg(output, register ? '注册成功，正在进入…' : '登录成功，正在进入…', true);
+  location.replace('index.html');
 }
-function doRegister(){
-  const name=$('regName').value, pwd=$('regPwd').value, pwd2=$('regPwd2').value;
-  if(pwd!==pwd2){ msg($('regMsg'), '两次密码不一致', false); return; }
-  const r = Auth.register(name, pwd);
-  if(r.ok){ msg($('regMsg'), '注册成功，正在进入…', true); setTimeout(()=>location.href='index.html', 400); }
-  else msg($('regMsg'), r.msg, false);
-}
-// Enter key submits
-document.addEventListener('keydown', e=>{
-  if(e.key!=='Enter') return;
-  const onLogin = $('formLogin').classList.contains('show');
-  onLogin ? doLogin() : doRegister();
-});
-// 已登录则直接进入
-if(Auth.currentUser()){ location.href='index.html'; }
+$('formLogin').addEventListener('submit', submit);
+$('formReg').addEventListener('submit', submit);
+if(Auth.currentUser()) location.replace('index.html');
 </script>
 </body>
 </html>

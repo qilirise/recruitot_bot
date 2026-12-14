@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-27秋招日报数据生成器
-抓取腾讯文档智能表格 -> 生成 data.js（网页数据文件）
-用法: python fetch_data.py
-"""
-import json, re, html, sys, os, datetime, urllib.request, urllib.parse
+"""生成腾讯文档招聘数据和日报，同时尝试更新辅助数据源。"""
+import argparse
+import html
+import json
+import re
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta
+
+import fetch_deepseek
+import fetch_sheet2
+from fetch_common import BEIJING, OUT_DIR, timestamp, write_js, write_text
 
 DOC_ID = 'DTkRMUVhoUWJXZEhJ'
-PAD_ID = 'NDLQXhQbWdHI'
 BASE = 'https://docs.qq.com/dop-api/opendoc'
-# 输出目录：优先环境变量 QIUZHAO_OUT_DIR（GitHub Actions 使用），否则脚本所在目录
-OUT_DIR = os.environ.get('QIUZHAO_OUT_DIR') or os.path.dirname(os.path.abspath(__file__))
-
+TABS = (
+    ('tvVDZj', '27秋招每日更新'),
+    ('tTNjGc', '27届内推汇总'),
+)
 HDRS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
     'Referer': f'https://docs.qq.com/smartsheet/{DOC_ID}',
 }
+
 
 def fetch_opendoc(tab, startrow=0, endrow=5000):
     params = {
@@ -28,171 +34,108 @@ def fetch_opendoc(tab, startrow=0, endrow=5000):
     req = urllib.request.Request(url, headers=HDRS)
     with urllib.request.urlopen(req, timeout=90) as r:
         raw = r.read().decode('utf-8-sig')
-    m = re.match(r'^clientVarsCallback\((.*)\)\s*;?\s*$', raw, re.S)
-    inner = m.group(1) if m else raw
-    s1 = json.loads(inner)
-    s2 = html.unescape(s1)
-    return json.loads(s2)
+    match = re.fullmatch(r'clientVarsCallback\((.*)\)\s*;?\s*', raw.strip(), re.S)
+    data = json.loads(match[1] if match else raw)
+    return json.loads(html.unescape(data)) if isinstance(data, str) else data
+
 
 def extract_smartsheet(data):
-    cc = data['clientVars']['collab_client_vars']
-    iat = cc['initialAttributedText']
-    for entry in iat.get('text', []):
-        ss = entry.get('smartsheet')
-        if ss:
-            return json.loads(ss)
-    return None
+    text = data['clientVars']['collab_client_vars']['initialAttributedText']['text']
+    for entry in text:
+        if entry.get('smartsheet'):
+            return json.loads(entry['smartsheet'])
+    raise ValueError('腾讯文档未返回智能表格')
+
 
 def parse_fields(meta_elem):
-    c = meta_elem['c']
-    f3 = c.get('3', {})
-    raw_fields = f3.get('3', {})
     fields = {}
-    for fid, finfo in raw_fields.items():
-        name = finfo.get('30', '')
-        ftype = finfo.get('31', 1)
-        opts = {}
-        for okey in ('17', '9'):
-            od = finfo.get(okey)
-            if isinstance(od, dict):
-                olist = od.get('3') or od.get('2')
-                if isinstance(olist, list):
-                    for o in olist:
-                        if isinstance(o, dict) and '1' in o and '2' in o:
-                            opts[o['1']] = o['2']
-        fields[fid] = {'name': name, 'type': ftype, 'options': opts}
+    for fid, field in meta_elem['c']['3']['3'].items():
+        options = {}
+        for key in ('17', '9'):
+            group = field.get(key)
+            if isinstance(group, dict):
+                items = group.get('3') or group.get('2') or []
+                for item in items:
+                    if isinstance(item, dict) and '1' in item and '2' in item:
+                        options[item['1']] = item['2']
+        fields[fid] = {
+            'name': field.get('30', ''), 'type': field.get('31', 1), 'options': options,
+        }
     return fields
 
+
+def parse_cell(cell, options):
+    if '1' in cell:
+        return ' '.join(item.get('2', '') for item in cell['1'] if isinstance(item, dict))
+    if '4' in cell:
+        try:
+            return datetime.fromtimestamp(int(cell['4']) / 1000, BEIJING).date().isoformat()
+        except (TypeError, ValueError, OSError, OverflowError):
+            return str(cell['4'])
+    if '8' in cell:
+        return [
+            {'text': item.get('2') or item.get('3', ''), 'url': item.get('3', '')}
+            for item in cell['8'] if isinstance(item, dict)
+        ]
+    for key in ('9', '17'):
+        if key in cell:
+            values = cell[key]
+            if isinstance(values, list):
+                return '、'.join(str(options.get(i, i)) for i in values)
+            return str(values)
+    return json.dumps(cell, ensure_ascii=False)
+
+
 def parse_records(rec_elem, fields):
-    c = rec_elem['c']
-    recs = c.get('2', {}).get('1', {})
-    out = []
-    for rid, rv in recs.items():
-        vals = {}
-        for fid, fv in rv.get('1', {}).items():
-            fmeta = fields.get(fid)
-            fname = fmeta['name'] if fmeta else fid
-            ftype = fmeta['type'] if fmeta else 1
-            opts = fmeta['options'] if fmeta else {}
-            if '1' in fv:
-                items = fv['1']
-                text = ' '.join(it.get('2', '') for it in items if isinstance(it, dict))
-                vals[fname] = text
-            elif '4' in fv:
-                ts = fv['4']
-                try:
-                    dt = datetime.datetime.fromtimestamp(int(ts)/1000)
-                    vals[fname] = dt.strftime('%Y-%m-%d')
-                except Exception:
-                    vals[fname] = str(ts)
-            elif '8' in fv:
-                items = fv['8']
-                links = []
-                for it in items:
-                    if isinstance(it, dict):
-                        links.append({'text': it.get('2', '') or it.get('3', ''), 'url': it.get('3', '')})
-                vals[fname] = links
-            elif '9' in fv:
-                oids = fv['9']
-                if isinstance(oids, list):
-                    vals[fname] = '、'.join(opts.get(o, o) for o in oids)
-                else:
-                    vals[fname] = str(oids)
-            elif '17' in fv:
-                oids = fv['17']
-                if isinstance(oids, list):
-                    vals[fname] = '、'.join(opts.get(o, o) for o in oids)
-                else:
-                    vals[fname] = str(oids)
-            else:
-                vals[fname] = json.dumps(fv, ensure_ascii=False)
-        out.append({'id': rid, 'v': vals})
-    return out
+    records = []
+    for rid, row in rec_elem['c']['2']['1'].items():
+        values = {}
+        for fid, cell in row.get('1', {}).items():
+            field = fields.get(fid, {})
+            values[field.get('name', fid)] = parse_cell(cell, field.get('options', {}))
+        records.append({'id': rid, 'v': values})
+    return records
+
 
 def process_tab(tab, title):
-    print(f'[fetch] tab={tab} ({title}) ...')
-    data = fetch_opendoc(tab)
-    ss = extract_smartsheet(data)
-    if not ss:
-        print(f'  !! no data for {tab}')
-        return None
-    inner = ss[0]
-    fields = parse_fields(inner[0])
-    records = parse_records(inner[1], fields)
-    print(f'  fields({len(fields)}): {[f["name"] for f in fields.values()]}')
-    print(f'  records: {len(records)}')
+    sheet = extract_smartsheet(fetch_opendoc(tab))[0]
+    fields = parse_fields(sheet[0])
+    records = parse_records(sheet[1], fields)
+    if not any(row['v'].get('公司名称') and row['v'].get('更新日期') for row in records):
+        raise ValueError(f'{title} 无有效记录，保留上次数据')
+    print(f'[fetch] {title} {len(records)} 条')
     return {'tab': tab, 'title': title, 'fields': fields, 'records': records}
 
-def main():
-    tabs = [
-        ('tvVDZj', '27秋招每日更新'),
-        ('tTNjGc', '27届内推汇总'),
+
+def first_link(value):
+    if isinstance(value, list) and value and isinstance(value[0], dict):
+        return value[0].get('url', '')
+    return value if isinstance(value, str) else ''
+
+
+def daily_report(data, today):
+    records = data['tabs'][0]['records']
+    start = (date.fromisoformat(today) - timedelta(days=6)).isoformat()
+    by_date = {}
+    for row in records:
+        values = row['v']
+        day = values.get('更新日期') or ''
+        if start <= day <= today:
+            by_date.setdefault(day, []).append(values)
+    for group in by_date.values():
+        group.sort(key=lambda v: v.get('公司名称', ''))
+
+    new = by_date.get(today, [])
+    lines = [
+        f'# 🚀 27届秋招日报 · {today}', '',
+        f'> 数据来源：27届秋招信息汇总（腾讯文档）· 数据更新时间 {data["generatedAt"]} · 共 {len(records)} 家公司', '',
+        f'## 🆕 今日新开（{len(new)} 家）', '',
     ]
-    result = {'generatedAt': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-              'docTitle': '27届秋招信息汇总', 'tabs': []}
-    for tab, title in tabs:
-        try:
-            t = process_tab(tab, title)
-            if t:
-                result['tabs'].append(t)
-        except Exception as e:
-            print(f'  !! ERROR: {e}')
-    if not result['tabs']:
-        print('FATAL: no data fetched')
-        sys.exit(1)
-    # write data.js
-    js = 'window.QIUZHAO_DATA = ' + json.dumps(result, ensure_ascii=False) + ';\n'
-    path = os.path.join(OUT_DIR, 'data.js')
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(js)
-    print(f'[ok] wrote {path} ({len(js)} bytes)')
-    # also write a JSON snapshot for debugging
-    os.makedirs(os.path.join(OUT_DIR, '.tmp'), exist_ok=True)
-    with open(os.path.join(OUT_DIR, '.tmp', 'latest_data.json'), 'w', encoding='utf-8') as f:
-        json.dump(result, f, ensure_ascii=False, indent=1)
-    print('[ok] snapshot saved')
-
-    # generate human-readable daily report (markdown)
-    write_daily_report(result)
-
-    # sync DeepSeek API balance -> deepseek_usage.js
-    try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('fetch_deepseek', os.path.join(OUT_DIR, 'fetch_deepseek.py'))
-        fd = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(fd)
-        fd.main()
-    except Exception as e:
-        print(f'[warn] deepseek sync skipped: {e}')
-
-def write_daily_report(data):
-    today = datetime.date.today().isoformat()
-    d7 = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()
-    daily = None
-    for t in data['tabs']:
-        if t['tab'] == 'tvVDZj':
-            daily = t
-            break
-    if not daily:
-        return
-    lines = []
-    lines.append(f'# 🚀 27届秋招日报 · {today}')
-    lines.append('')
-    lines.append(f'> 数据来源：27届秋招信息汇总（腾讯文档）· 生成时间 {data["generatedAt"]} · 共 {len(daily["records"])} 家公司')
-    lines.append('')
-    today_recs = [r for r in daily['records'] if r['v'].get('更新日期') == today]
-    week_recs = [r for r in daily['records'] if d7 <= (r['v'].get('更新日期') or '') <= today]
-    lines.append(f'## 🆕 今日新开（{len(today_recs)} 家）')
-    lines.append('')
-    if not today_recs:
-        lines.append('今日暂无新开公司。')
-        lines.append('')
-    for r in sorted(today_recs, key=lambda x: x['v'].get('公司名称', '')):
-        v = r['v']
-        links = v.get('投递链接') or []
-        url = links[0]['url'] if links else ''
-        pub = v.get('官方公告') or []
-        pub_url = pub[0]['url'] if pub else ''
+    if not new:
+        lines.extend(['今日暂无新开公司。', ''])
+    for v in new:
+        url = first_link(v.get('投递链接'))
+        pub_url = first_link(v.get('官方公告'))
         lines.append(f'### {v.get("公司名称", "")} · {v.get("批次", "")}')
         lines.append(f'- 🎯 岗位：{v.get("招聘岗位", "—")}')
         lines.append(f'- 📍 地点：{v.get("工作地点", "—")}　🏭 行业：{v.get("行业", "—")}')
@@ -204,34 +147,48 @@ def write_daily_report(data):
         if pub_url:
             lines.append(f'- 📄 公告：{pub_url}')
         lines.append('')
-    lines.append(f'## 📅 近7天新开（{len(week_recs)} 家）')
-    lines.append('')
-    by_date = {}
-    for r in week_recs:
-        by_date.setdefault(r['v'].get('更新日期', ''), []).append(r)
-    for d in sorted(by_date.keys(), reverse=True):
-        lines.append(f'### {d}（{len(by_date[d])} 家）')
-        for r in sorted(by_date[d], key=lambda x: x['v'].get('公司名称', '')):
-            v = r['v']
-            links = v.get('投递链接') or []
-            url = links[0]['url'] if links else ''
+
+    total = sum(map(len, by_date.values()))
+    lines.extend([f'## 📅 近7天新开（{total} 家）', ''])
+    for day in sorted(by_date, reverse=True):
+        lines.append(f'### {day}（{len(by_date[day])} 家）')
+        for v in by_date[day]:
+            url = first_link(v.get('投递链接'))
             code = f'　🎁 {v["内推码"]}' if v.get('内推码') else ''
             lines.append(f'- **{v.get("公司名称", "")}**（{v.get("批次", "")}）：{v.get("招聘岗位", "")[:50]}{code}')
             if url:
                 lines.append(f'  - 🔗 {url}')
         lines.append('')
-    report_path = os.path.join(OUT_DIR, '秋招日报.md')
-    with open(report_path, 'w', encoding='utf-8') as f:
-        f.write('\n'.join(lines))
-    print(f'[ok] wrote {report_path} ({len(lines)} lines)')
+    return '\n'.join(lines)
+
+
+def write_if_changed(path, text):
+    if not path.exists() or path.read_text(encoding='utf-8') != text:
+        write_text(path, text)
+
+
+def main(*, skip_deepseek=False):
+    # 两个标签页共用一个文件，全部解析成功才允许发布。
+    tabs = [process_tab(tab, title) for tab, title in TABS]
+    now = timestamp()
+    data = write_js(OUT_DIR / 'data.js', 'QIUZHAO_DATA', {
+        'generatedAt': now, 'docTitle': '27届秋招信息汇总', 'tabs': tabs,
+    })
+    snapshot = OUT_DIR / '.tmp' / 'latest_data.json'
+    write_if_changed(snapshot, json.dumps(data, ensure_ascii=False, indent=1))
+    write_if_changed(OUT_DIR / '秋招日报.md', daily_report(data, now[:10]))
+
+    optional = [fetch_sheet2]
+    if not skip_deepseek:
+        optional.append(fetch_deepseek)
+    for source in optional:
+        try:
+            source.main()
+        except Exception as exc:
+            print(f'[warn] {source.__name__} 更新失败，保留上次数据：{exc}')
+
 
 if __name__ == '__main__':
-    main()
-
-
-# ===== 数据源2：2027届校招信息汇总表（腾讯普通表格，匿名接口） =====
-try:
-    import fetch_sheet2
-    fetch_sheet2.main()
-except Exception as _e:
-    print('[warn] source2 (sheet) fetch skipped:', _e)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--skip-deepseek', action='store_true', help='由独立步骤更新 DeepSeek')
+    main(**vars(parser.parse_args()))

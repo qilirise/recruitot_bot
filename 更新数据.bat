@@ -1,42 +1,48 @@
 @echo off
+chcp 936 >nul
+setlocal
 title 27秋招日报 - 数据更新
-echo ============================================
-echo   27秋招日报 · 数据抓取更新
-echo ============================================
-echo.
-cd /d "%~dp0"
+cd /d "%~dp0" || exit /b 1
+call scripts\python-env.bat || exit /b 1
 
-set PY=C:\Users\24345\.skillhub\runtime\python.exe
-if not exist "%PY%" set PY=python
-
-echo [1/2] 正在从腾讯文档抓取最新秋招数据...
-"%PY%" "%~dp0fetch_data.py"
+echo [1/3] 从腾讯文档抓取秋招数据...
+"%QIUZHAO_PY%" fetch_data.py
 if errorlevel 1 (
-    echo.
-    echo [失败] 数据抓取失败，请检查网络连接后重试。
-    echo.
+    echo [失败] 请检查 Python 安装及网络连接后重试。
     pause
     exit /b 1
 )
 
-echo [2/3] 数据更新完成！
-echo.
+echo [2/3] 更新 OfferShow 数据...
+"%QIUZHAO_PY%" fetch_offershow.py
+if errorlevel 1 echo [警告] OfferShow 更新失败，保留上次的数据。
 
-echo [3/3] 同步到 GitHub...
-set PATH=C:\Program Files\Git\bin;%PATH%
-git add -A
-git commit -m "每日数据更新 %date% %time%" >nul 2>&1
-git push origin main
-if errorlevel 1 (
-    echo.
-    echo [警告] GitHub 同步失败（可能未配置 token 或网络问题）
-    echo 数据已保存在本地，可稍后双击「配置GitHub同步.bat」配置后手动同步
-) else (
-    echo GitHub 同步成功!
+echo [3/3] 同步生成文件到 GitHub...
+set "PATH=%PATH%;%ProgramFiles%\Git\cmd"
+if defined QIUZHAO_OUT_DIR goto local
+if not exist .git goto local
+git symbolic-ref --quiet HEAD | findstr /x "refs/heads/main" >nul || goto local
+
+set "FILES=data.js data_source2.js deepseek_usage.js offershow_data.js 秋招日报.md"
+for %%F in (%FILES%) do if not exist "%%F" goto local
+git diff --quiet HEAD -- %FILES%
+if errorlevel 2 goto failed
+if not errorlevel 1 (
+    echo 数据没有变化，跳过提交。
+    goto done
 )
+git commit --only -m "每日数据更新 %date% %time%" -- %FILES% || goto failed
+git push origin main || goto failed
+echo GitHub 同步成功。
+goto done
 
-echo.
-echo 数据文件：data.js
-echo 打开 index.html 即可查看最新秋招日报
-echo.
+:failed
+echo [警告] GitHub 同步失败。数据已保存在本地，请查看上方 Git 提示。
 pause
+exit /b 1
+
+:local
+echo 仅在 main 分支且数据完整写入当前仓库时自动提交。本次仅更新本地文件。
+:done
+pause
+exit /b 0

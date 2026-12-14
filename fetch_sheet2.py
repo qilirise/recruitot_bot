@@ -5,17 +5,20 @@
 数据 = base64(zlib(protobuf))，文本 cell = 0x0a <len> 0x0a <len> <utf8>（外层 len = l1 + varint字节 + 1）
 输出: data_source2.js (window.SOURCE2_DATA = {generatedAt, count, records:[...]})
 """
-import os, re, sys, json, time, zlib, base64
+import base64
+import json
+import re
 import urllib.request
+import zlib
+
+from fetch_common import OUT_DIR, timestamp, write_js
 
 PAD = '300000000%24ACqttWrwdxqJ'
 SUBID = '986nx3'
 DOC_URL = 'https://docs.qq.com/sheet/DQUNxdHRXcndkeHFK?tab=986nx3'
 BASE = 'https://docs.qq.com/dop-api/get/sheet?padId=%s&subId=%s&startrow=0&endrow=4443&outformat=1&normal=1&nowb=1' % (PAD, SUBID)
 
-OUT_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# ---------- 分类词典（与 .tmp/sheet_rows.py 同源精简） ----------
+# 这是共享文本的启发式归列，缺失的链接和日期不从其他公司推断。
 DATE_RE = re.compile(r'^\d{4}[./]\d{1,2}[./]\d{1,2}')
 STATUS_W = ['招聘中', '已截止', '暂停', '暂缓', '停止', '结束', '进行中', '未开始', '网申']
 NATURE_W = ['民营企业', '国有企业', '中央企业', '央国企', '央企', '国企', '外企', '合资企业',
@@ -38,65 +41,63 @@ CITY_W = ['北京', '上海', '广州', '深圳', '杭州', '成都', '武汉', 
 POST_TAIL = ['工程师', '管培生', '培训生', '专员', '助理', '顾问', '技师', '设计师', '造价师',
              '会计师', '经理', '主管', '督导', '店长', '教员', '讲师', '研究员', '技术员', '分析师',
              '采购员', '销售员', '操作员', '作业员', '储备干部', '管理培训生']
-ORG_TAIL = ['科技', '公司', '集团', '电子', '通信', '软件', '网络', '技术', '信息', '股份', '大学',
+ORG_TAIL = ('科技', '公司', '集团', '电子', '通信', '软件', '网络', '技术', '信息', '股份', '大学',
             '学院', '研究院', '研究所', '设计院', '有限', '控股', '银行', '证券', '保险', '基金',
             '汽车', '电力', '能源', '光电', '材料', '生物', '医药', '环境', '航空', '工业', '建筑',
             '机器人', '半导体', '数据', '数字', '智能', '激光', '矿业', '铁路', '工程局',
-            '规划院', '广电', '传媒', '实业', '发展', '中心', '总行', '分行', '事务所', '联盟']
+            '规划院', '广电', '传媒', '实业', '发展', '中心', '总行', '分行', '事务所', '联盟')
 
 
 def fetch():
-    req = urllib.request.Request(BASE, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-                                                'Referer': DOC_URL})
-    d = json.loads(urllib.request.urlopen(req, timeout=60).read().decode('utf-8', errors='replace'))
-    return d
+    req = urllib.request.Request(BASE, headers={
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+        'Referer': DOC_URL,
+    })
+    with urllib.request.urlopen(req, timeout=60) as response:
+        return json.load(response)
+
+
+def read_length(raw, pos):
+    """读一个 protobuf 长度，返回字段内容的起止位置；截断时返回 None。"""
+    length = 0
+    for i in range(5):
+        if pos >= len(raw):
+            break
+        byte = raw[pos]
+        pos += 1
+        length |= (byte & 0x7f) << (7 * i)
+        if byte < 0x80:
+            if pos + length <= len(raw):
+                return pos, pos + length
+            break
+    return None
 
 
 def extract_text_cells(raw, start):
     cells = []
-    i, end = start, len(raw)
-    while i < end:
-        if raw[i] == 0x0a:
-            l2, adv = 0, 0
-            for j in range(5):
-                if i + 1 + j >= end:
-                    break
-                v = raw[i + 1 + j]
-                l2 |= (v & 0x7f) << (7 * j)
-                adv = j + 1
-                if not (v & 0x80):
-                    break
-            inner = i + 1 + adv
-            if inner + l2 <= end and l2 > 0 and raw[inner] == 0x0a:
-                l1, adv2 = 0, 0
-                for j in range(5):
-                    if inner + 1 + j >= end:
-                        break
-                    v = raw[inner + 1 + j]
-                    l1 |= (v & 0x7f) << (7 * j)
-                    adv2 = j + 1
-                    if not (v & 0x80):
-                        break
-                ts = inner + 1 + adv2
-                if ts + l1 <= end and l2 == l1 + adv2 + 1:
-                    try:
-                        t = raw[ts:ts + l1].decode('utf-8')
-                        if t:
-                            cells.append(t)
-                    except Exception:
-                        pass
-                    i = ts + l1
-                    continue
-            i = inner + l2 if inner + l2 <= end else i + 1
-        else:
-            i += 1
+    pos = start
+    while (tag := raw.find(b'\x0a', pos)) != -1:
+        outer = read_length(raw, tag + 1)
+        if not outer:
+            pos = tag + 1
+            continue
+        inner, pos = outer
+        if inner == pos or raw[inner] != 0x0a:
+            continue
+        text = read_length(raw, inner + 1)
+        if not text or text[1] != pos or text[0] == pos:
+            continue
+        try:
+            cells.append(raw[text[0]:pos].decode('utf-8'))
+        except UnicodeDecodeError:
+            continue  # 非文本字段
     return cells
 
 
 def is_org_name(t):
     if len(t) > 20:
         return False
-    return any(t.endswith(o) for o in ORG_TAIL) or '有限公司' in t
+    return t.endswith(ORG_TAIL) or '有限公司' in t
 
 
 def classify(cell):
@@ -109,7 +110,7 @@ def classify(cell):
         return 'date'
     if re.match(r'^\d+$', t):
         return 'num'
-    if t in STATUS_W or (any(s in t for s in STATUS_W) and len(t) <= 8):
+    if len(t) <= 8 and any(s in t for s in STATUS_W):
         return 'status'
     if '招满即止' in t or t == '尽快' or '长期' in t or t == '随时':
         return 'deadline'
@@ -117,7 +118,7 @@ def classify(cell):
         return 'batch'
     if re.match(r'^[（(]?\d{4}[）)]?$', t):
         return 'batch'
-    if any(n in t for n in NATURE_W) and len(t) <= 16:
+    if len(t) <= 16 and any(n in t for n in NATURE_W):
         return 'nature'
     if any(o in t for o in OBJ_W) or re.match(r'^20\d{2}/\d{4}届', t) or re.match(r'^\d{2,4}届', t):
         if len(t) <= 24 and not any(p in t for p in POST_TAIL):
@@ -126,7 +127,7 @@ def classify(cell):
         hits = [c for c in CITY_W if c in t]
         if len(hits) >= 2 or (t in CITY_W) or (' ' in t and len(hits) >= 1 and not any(p in t for p in POST_TAIL)):
             return 'loc'
-    if any(p in t for p in POST_TAIL) and 4 <= len(t) <= 60 and not is_org_name(t):
+    if 4 <= len(t) <= 60 and any(p in t for p in POST_TAIL) and not is_org_name(t):
         return 'post'
     if '/' in t and len(t) > 6:
         return 'industry'
@@ -143,135 +144,78 @@ def norm_date(s):
     return s.strip()
 
 
+COLUMNS = ('公司名称', '招聘岗位', '工作地点', '行业', '企业性质', '批次', '招聘对象',
+           '更新日期', '截止日期', '网申状态', '官方公告', '投递方式', '内推码')
+FIRST_VALUE = {
+    'nature': '企业性质', 'batch': '批次', 'obj': '招聘对象',
+    'deadline': '截止日期', 'status': '网申状态',
+}
+
+
+def split_rows(data_cells):
+    """每个单元格只分类一次，保留分类结果供归列使用。"""
+    row = []
+    for cell in data_cells:
+        kind = classify(cell)
+        if kind == 'name' and row and (len(row) >= 2 or row[-1][0] in {'status', 'deadline', 'url', 'date'}):
+            yield row
+            row = []
+        row.append((kind, cell))
+    if row:
+        yield row
+
+
 def build_records(data_cells):
-    """行切分 + 类型归列 -> 标准记录列表"""
-    # 行切分
-    rows = []
-    cur = []
-    prev_ty = None
-    END_TYPES = {'status', 'deadline', 'url', 'date'}
-    for c in data_cells:
-        ty = classify(c)
-        if ty == 'name' and (len(cur) >= 2 or prev_ty in END_TYPES):
-            rows.append(cur)
-            cur = [c]
-        else:
-            cur.append(c)
-        prev_ty = ty
-    if cur:
-        rows.append(cur)
-    # 归列
     records = []
-    for cells in rows:
-        if not cells or len(cells) == 0:
-            continue
-        name = cells[0].strip()
+    for row in split_rows(data_cells):
+        name = row[0][1].strip()
         if not name or len(name) > 30:
             continue
-        rec = {'公司名称': name}
+        rec = dict.fromkeys(COLUMNS, '')
+        rec['公司名称'] = name
         posts, locs, dates, urls, extras = [], [], [], [], []
-        for c in cells[1:]:
-            ty = classify(c)
-            if ty == 'industry':
-                if not rec.get('行业'):
-                    rec['行业'] = c
-                else:
-                    posts.append(c)
-            elif ty == 'nature':
-                if not rec.get('企业性质'):
-                    rec['企业性质'] = c
-            elif ty == 'batch':
-                if not rec.get('批次'):
-                    rec['批次'] = c
-            elif ty == 'post':
-                posts.append(c)
-            elif ty == 'loc':
-                locs.append(c)
-            elif ty == 'obj':
-                if not rec.get('招聘对象'):
-                    rec['招聘对象'] = c
-            elif ty == 'date':
-                dates.append(c)
-            elif ty == 'deadline':
-                if not rec.get('截止时间'):
-                    rec['截止时间'] = c
-            elif ty == 'status':
-                if not rec.get('网申状态'):
-                    rec['网申状态'] = c
-            elif ty == 'url':
-                urls.append(c)
-            elif ty == 'num':
-                if not rec.get('序号'):
-                    rec['序号'] = c
-            else:
-                extras.append(c)
-        if posts:
-            rec['招聘岗位'] = ' '.join(posts)
-        if locs:
-            rec['工作地点'] = ' '.join(locs)
-        if dates:
-            rec['更新时间'] = dates[0]
-            if len(dates) > 1:
-                rec['截止时间'] = dates[1]
-        if urls:
-            rec['官方公告'] = urls[0]
-            if len(urls) > 1:
-                rec['投递方式'] = urls[1]
-        if extras:
-            rec['内推码/备注'] = ' '.join(str(e) for e in extras if str(e).strip())
-        # 日期归一
-        if rec.get('更新时间'):
-            rec['更新时间'] = norm_date(rec['更新时间'])
-        if rec.get('截止时间'):
-            rec['截止时间'] = norm_date(rec['截止时间'])
-        # 转标准字段（与 QIUZHAO_DATA 对齐）
-        std = {
-            '公司名称': rec.get('公司名称', ''),
-            '招聘岗位': rec.get('招聘岗位', ''),
-            '工作地点': rec.get('工作地点', ''),
-            '行业': rec.get('行业', ''),
-            '企业性质': rec.get('企业性质', ''),
-            '批次': rec.get('批次', ''),
-            '招聘对象': rec.get('招聘对象', ''),
-            '更新日期': rec.get('更新时间', ''),
-            '截止日期': rec.get('截止时间', ''),
-            '网申状态': rec.get('网申状态', ''),
-            '官方公告': rec.get('官方公告', ''),
-            '投递方式': rec.get('投递方式', ''),
-            '内推码': rec.get('内推码/备注', ''),
-        }
-        # 过滤：无公司名跳过；更新时间格式非日期则清（说明行）
-        if not std['公司名称']:
-            continue
-        records.append(std)
+        for kind, cell in row[1:]:
+            if kind in FIRST_VALUE:
+                field = FIRST_VALUE[kind]
+                if not rec[field]:
+                    rec[field] = cell.strip() if kind == 'deadline' else cell
+            elif kind == 'industry' and not rec['行业']:
+                rec['行业'] = cell
+            elif kind in ('post', 'industry'):
+                posts.append(cell)
+            elif kind == 'loc':
+                locs.append(cell)
+            elif kind == 'date':
+                dates.append(cell)
+            elif kind == 'url':
+                urls.append(cell)
+            elif kind != 'num' and cell.strip():
+                extras.append(cell)
+        rec['招聘岗位'] = ' '.join(posts)
+        rec['工作地点'] = ' '.join(locs)
+        rec['内推码'] = ' '.join(extras)
+        for field, value in zip(('更新日期', '截止日期'), dates):
+            rec[field] = norm_date(value)
+        for field, value in zip(('官方公告', '投递方式'), urls):
+            rec[field] = value
+        records.append(rec)
     return records
 
 
 def main():
-    print('[fetch_sheet2] 抓取 2027届校招信息汇总表 ...')
     d = fetch()
     rs = d['data']['initialAttributedText']['text'][0]['related_sheet']
     raw = zlib.decompress(base64.b64decode(rs))
     idx = raw.find('序号'.encode('utf-8'))
     cells = extract_text_cells(raw, max(0, idx - 20))
-    print('[fetch_sheet2] 总 cell:', len(cells))
-    # 定位表头
-    try:
-        hi = cells.index('内推码/备注')
-        data_cells = cells[hi + 1:]
-    except ValueError:
-        data_cells = cells
-    records = build_records(data_cells)
-    print('[fetch_sheet2] 记录数:', len(records))
-    js = 'window.SOURCE2_DATA = ' + json.dumps({
-        'generatedAt': time.strftime('%Y-%m-%d %H:%M:%S'),
-        'count': len(records),
-        'records': records,
-    }, ensure_ascii=False) + ';'
-    out = os.path.join(OUT_DIR, 'data_source2.js')
-    with open(out, 'w', encoding='utf-8') as f:
-        f.write(js)
-    print('[fetch_sheet2] 已写', out, len(js), 'bytes')
+    if '内推码/备注' in cells:
+        cells = cells[cells.index('内推码/备注') + 1:]
+    records = build_records(cells)
+    if not any(r['招聘岗位'] for r in records):
+        raise ValueError('数据源 2 未解析到岗位，保留上次数据')
+    write_js(OUT_DIR / 'data_source2.js', 'SOURCE2_DATA', {
+        'generatedAt': timestamp(), 'count': len(records), 'records': records,
+    })
 
 
 if __name__ == '__main__':
