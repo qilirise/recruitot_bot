@@ -20,5 +20,6 @@
       {"pagePath":"pages/profile/index","text":"我的","iconPath":"icons/profile.png","selectedIconPath":"icons/profile-on.png"}
     ]
   },
-  "style": "v2", "sitemapLocation": "sitemap.json", "lazyCodeLoading": "requiredComponents"
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
 }

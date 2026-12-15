@@ -44,10 +44,23 @@ function state() {
   return current
 }
 
+// 给存储层的序列化开销留出空间。小档案直接按最坏情况判断，不遍历正文。
+function checkSize(raw) {
+  const max = 1000000
+  if (raw.length * 3 <= max) return
+  let bytes = 0
+  for (const char of raw) {
+    const code = char.codePointAt(0)
+    bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4
+    if (bytes > max) throw Error('本机档案总量过大，请先导出并整理已有档案')
+  }
+}
+
 function commit(next, keepCatalog = false) {
   if (locked) throw Error('本地档案异常，已暂停写入')
-  const nextView = view(next.profiles.find(p => p.id === next.active), keepCatalog && current.catalog)
   const raw = JSON.stringify(next)
+  checkSize(raw)
+  const nextView = view(next.profiles.find(p => p.id === next.active), keepCatalog && current.catalog)
   if ((wx.getStorageSync(key) || '') !== saved) throw Error('档案已改变，请重新打开')
   try { wx.setStorageSync(key, raw) }
   catch (_) { throw Error('保存失败，请导出备份并检查剩余空间') }
@@ -78,6 +91,7 @@ function createEntry(name, url) {
 }
 
 function inspect(data) {
+  checkSize(JSON.stringify({ ...book, profiles: [...book.profiles, { id: 'preview', name: '导入档案', data }] }))
   const catalog = M.createCatalog(source.data, source.secondary, data.entries, data.track)
   const stats = M.summarize(catalog, data.track, data.entries)
   const missing = Object.keys(data.track).filter(id => !catalog.byId.has(id)).length

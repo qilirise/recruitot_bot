@@ -86,6 +86,7 @@ Page({
     toast('已切换到新档案')
   },
   async importFile() {
+    if (typeof wx.chooseMessageFile !== 'function') return warn(Error('请使用支持选择聊天文件的手机微信版本'))
     const result = await dialog({ title: '从微信聊天选择备份', confirmText: '选文件',
       content: '先把网页版备份中的 data.json 或小程序导出的 JSON 发给自己的文件传输助手。文件只在本机解析，请勿发到群聊。' })
     if (!result.confirm) return

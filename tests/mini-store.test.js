@@ -100,3 +100,31 @@ test('备份导入经确认才写入，使用新的本机档案，不需要云�
   assert.equal(instance.data.stats[0].n, 1)
   assert.equal(instance.data.cloud, false)
 })
+
+test('大档案在确认导入前被拒绝，不改变当前档案', () => {
+  const storage = reset()
+  const incoming = { track: {}, entries: [{ id: 'en_large', name: '求职'.repeat(170000), tracked: true }], hided: [] }
+  assert.throws(() => S.inspect(incoming), /总量过大/)
+  assert.throws(() => S.addProfile('测试', incoming), /总量过大/)
+  assert.equal(storage.size, 0)
+  assert.equal(S.profiles().length, 1)
+})
+
+test('无原生解码器时，分段读取中文、四字节字符和公开快照的结果与 Node 一致', () => {
+  const vm = require('node:vm')
+  const zlib = require('node:zlib')
+  const source = fs.readFileSync(path.join(root, 'lib/feed.js'), 'utf8')
+  const inflate = fs.readFileSync(path.join(root, 'lib/inflate.js'), 'utf8')
+  const codec = { module: { exports: {} } }
+  vm.runInNewContext(inflate, codec)
+  const wx = { getStorageSync() {}, base64ToArrayBuffer: s => Uint8Array.from(Buffer.from(s, 'base64')).buffer }
+  const sample = { data: { tabs: [{ records: [{ id: '🚀招聘'.repeat(9000) }] }] }, secondary: { records: [{}] }, salary: { list: [], jobs: [] } }
+  for (const packed of [zlib.gzipSync(JSON.stringify(sample)).toString('base64'), require('../miniapp/miniprogram/lib/snapshot')]) {
+    const context = { wx, module: { exports: {} }, require: n =>
+      n === './config' ? {} : n === './inflate' ? codec.module.exports : packed }
+    vm.runInNewContext(source, context)
+    const { data, secondary, salary } = context.module.exports.load()
+    const expected = zlib.gunzipSync(Buffer.from(packed, 'base64')).toString('utf8')
+    assert.equal(JSON.stringify({ data, secondary, salary }) === expected, true)
+  }
+})

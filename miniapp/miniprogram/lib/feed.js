@@ -23,11 +23,26 @@ async function request(action, params = {}) {
   return res.result
 }
 
+function decode(bytes) {
+  if (typeof TextDecoder !== 'undefined') return strFromU8(bytes)
+  // 部分手机没有 TextDecoder，逐字拼接整个职位库会长时间保留数百万个小字符串。
+  const parts = []
+  for (let start = 0; start < bytes.length;) {
+    let end = Math.min(start + 32768, bytes.length)
+    while (end < bytes.length && end > start && (bytes[end] & 0xc0) === 0x80) end--
+    if (end === start) throw Error('职位库编码异常')
+    // 避免切开中文或表情，将每段合为连续字符串再处理下一段。
+    parts.push((' ' + strFromU8(bytes.subarray(start, end))).slice(1))
+    start = end
+  }
+  return parts.join('')
+}
+
 function unpack(text) {
   const bytes = new Uint8Array(wx.base64ToArrayBuffer(text))
   const size = new DataView(bytes.buffer).getUint32(bytes.length - 4, true)
   if (!size || size > 16000000) throw Error('职位包大小异常')
-  const data = JSON.parse(strFromU8(gunzipSync(bytes, { out: new Uint8Array(size) })))
+  const data = JSON.parse(decode(gunzipSync(bytes, { out: new Uint8Array(size) })))
   if (!data.data.tabs[0].records.length || !data.secondary.records.length ||
     !Array.isArray(data.salary.list) || !Array.isArray(data.salary.jobs)) throw Error('职位库不完整')
   return data
