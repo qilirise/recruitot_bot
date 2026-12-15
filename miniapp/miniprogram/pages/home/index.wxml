@@ -1,0 +1,26 @@
+<view class="screen {{paused ? 'paused' : ''}}">
+  <view class="board">
+    <view class="sky" aria-hidden="true">
+      <view class="orbit orbit-outer"></view><view class="orbit"></view>
+      <view class="star"></view><view class="star second"></view>
+      <view class="plane"><view class="wing"></view><view class="fold"></view><view class="tail"></view></view>
+    </view>
+    <view class="stamp">{{stamp}}</view>
+    <view class="headline">27 届秋招</view>
+    <view class="row news">
+      <button bindtap="recent" data-scope="2">今日新开 <text>{{today}}</text></button>
+      <view class="separator"></view>
+      <button bindtap="recent" data-scope="3">近 7 天新增 <text>{{week}}</text></button>
+    </view>
+    <view class="row metrics">
+      <button wx:for="{{metrics}}" wx:key="key" class="metric" data-status="{{item.key}}" bindtap="metric">
+        <view class="number">{{item.count}}</view>{{item.label}}
+      </button>
+    </view>
+  </view>
+  <view class="between openings">
+    <view class="row"><text class="title">招聘机会</text><text class="result-count">{{count}}</text></view>
+    <navigator url="/pages/salary/index" class="row salary-link" hover-class="press">薪资参考<view class="arrow"></view></navigator>
+  </view>
+  <include src="../../templates/registry.wxml" />
+</view>

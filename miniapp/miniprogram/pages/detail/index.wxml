@@ -1,0 +1,47 @@
+<import src="../agenda/event-list.wxml" />
+<view wx:if="{{company}}" class="screen">
+  <view class="card company">
+    <view class="batch">{{company.batch}}</view>
+    <view class="title">{{company.name}}</view>
+    <view class="jobs {{!expanded && company.job.length > 56 ? 'clamp' : ''}}" wx:if="{{company.job}}">{{company.job}}</view>
+    <view class="info" wx:if="{{company.location}}"><text>工作地点</text><view>{{company.location}}</view></view>
+    <view class="info" wx:if="{{company.deadline}}"><text>投递截止</text><view class="{{company.expired ? 'expired' : ''}}">{{company.deadline}}{{company.expired ? ' · 已截止' : ''}}</view></view>
+    <block wx:if="{{expanded}}">
+      <view class="info" wx:for="{{company.fields}}" wx:key="key"><text>{{item.key}}</text><view>{{item.value}}</view></view>
+    </block>
+    <button class="expand" wx:if="{{company.fields.length || company.job.length > 56}}" bindtap="expand">{{expanded ? '收起招聘信息 ︿' : '更多招聘信息 ﹀'}}</button>
+    <view class="links" wx:if="{{company.code || company.links.length}}">
+      <view wx:if="{{company.code}}" class="between link" bindtap="copy" data-text="{{company.code}}">
+        <view class="source">内推码 · {{company.code}}</view><text>复制</text>
+      </view>
+      <view class="between link" wx:for="{{company.links}}" wx:key="url" bindtap="copy" data-text="{{item.url}}">
+        <view class="source">{{item.title}}<view class="host">{{item.host}}</view></view><text>复制链接</text>
+      </view>
+      <view wx:if="{{company.links.length}}" class="muted">复制后请在浏览器中打开</view>
+    </view>
+  </view>
+
+  <view class="card progress">
+    <view class="section-name">投递进度</view>
+    <view class="between markers">
+      <button class="{{applied ? 'checked' : ''}}" data-action="applied" bindtap="change">{{applied ? '✓ 已投递' : '标记投递'}}</button>
+      <button class="{{assess ? 'checked' : ''}}" data-action="assess" bindtap="change">{{assess ? '✓ 已测评' : testCount > 1 ? '完成全部测评' : '标记测评'}}</button>
+    </view>
+    <view class="muted">录用结果</view>
+    <view class="row results">
+      <button wx:for="{{results}}" wx:key="id" class="{{offer === item.id ? 'chosen' : ''}}" bindtap="change" data-action="result" data-value="{{item.id}}">{{item.name}}</button>
+    </view>
+  </view>
+
+  <view class="between schedule">
+    <text class="section-name">日程</text>
+    <view class="row">
+      <button data-kind="test" bindtap="add">＋ 测评</button>
+      <button data-kind="interview" bindtap="add">＋ 面试</button>
+    </view>
+  </view>
+  <template is="events" data="{{events, showName: false}}" />
+  <view wx:if="{{!events.length}}" class="card no-events">暂未添加测评或面试安排</view>
+  <button class="hide" bindtap="change" data-action="hide">{{hidden ? '在首页恢复显示' : '在首页隐藏这条招聘'}}</button>
+</view>
+<view class="empty" wx:elif="{{error}}">{{error}}</view>

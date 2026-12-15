@@ -1,0 +1,25 @@
+<template name="events">
+  <view class="card event" wx:for="{{events}}" wx:key="key" wx:for-item="event">
+    <view class="between">
+      <text class="event-type {{event.stage ? '' : 'event-test'}}">{{event.label}}</text>
+      <text class="event-time {{event.late ? 'event-late' : ''}}">{{event.late ? '已过期 · ' : ''}}{{event.when}}</text>
+    </view>
+    <view class="between event-company" wx:if="{{showName}}" bindtap="openDetail" data-id="{{event.id}}">
+      <text>{{event.name}}</text><text class="muted">›</text>
+    </view>
+    <view wx:if="{{event.note}}" class="event-note">{{event.note}}</view>
+    <view class="event-links" wx:if="{{event.links.length}}">
+      <button wx:for="{{event.links}}" wx:for-item="link" wx:for-index="n" wx:key="*this"
+        class="event-copy" data-text="{{link}}" bindtap="copy">
+        复制{{event.stage ? '面试' : '测评'}}链接{{event.links.length > 1 ? ' ' + (n + 1) : ''}}
+      </button>
+    </view>
+    <view class="row event-actions">
+      <button class="event-remove" bindtap="removeEvent" data-index="{{index}}" data-key="{{event.key}}">删除</button>
+      <button class="event-edit" bindtap="editEvent" data-index="{{index}}" data-key="{{event.key}}">编辑</button>
+      <button class="event-check {{event.done ? 'event-checked' : ''}}" data-index="{{index}}" data-key="{{event.key}}" bindtap="markEvent">
+        {{event.done ? '已完成 · 撤销' : '标记完成'}}
+      </button>
+    </view>
+  </view>
+</template>

@@ -72,7 +72,8 @@ const Recruitment = (() => {
     }
     entries.filter(e => e?.tracked).forEach(e => add(entryRecord(e)));
 
-    const names = new Intl.Collator('zh-CN');
+    const names = typeof Intl !== 'undefined' && Intl.Collator
+      ? new Intl.Collator('zh-CN') : { compare: (a, b) => a.localeCompare(b) };
     const all = [...byId.values()].sort((a, b) =>
       Number(!!a.custom) - Number(!!b.custom) ||
       (b.v.更新日期 || '').localeCompare(a.v.更新日期 || '') ||

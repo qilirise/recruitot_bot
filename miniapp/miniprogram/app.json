@@ -1,0 +1,24 @@
+{
+  "pages": [
+    "pages/home/index", "pages/tracked/index", "pages/agenda/index", "pages/profile/index",
+    "pages/detail/index", "pages/entry/index", "pages/salary/index", "pages/privacy/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "秋招日报",
+    "navigationBarBackgroundColor": "#f4f7f6",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f4f7f6",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#748781", "selectedColor": "#096b55",
+    "backgroundColor": "#ffffff", "borderStyle": "white",
+    "list": [
+      {"pagePath":"pages/home/index","text":"机会","iconPath":"icons/home.png","selectedIconPath":"icons/home-on.png"},
+      {"pagePath":"pages/tracked/index","text":"投递","iconPath":"icons/tracked.png","selectedIconPath":"icons/tracked-on.png"},
+      {"pagePath":"pages/agenda/index","text":"日程","iconPath":"icons/agenda.png","selectedIconPath":"icons/agenda-on.png"},
+      {"pagePath":"pages/profile/index","text":"我的","iconPath":"icons/profile.png","selectedIconPath":"icons/profile-on.png"}
+    ]
+  },
+  "style": "v2", "sitemapLocation": "sitemap.json", "lazyCodeLoading": "requiredComponents"
+}

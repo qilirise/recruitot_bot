@@ -1,0 +1,75 @@
+<view id="opportunities">
+  <view class="row find">
+    <view class="lens" aria-hidden="true"></view>
+    <input class="query" value="{{query}}" bindinput="search" confirm-type="search" bindconfirm="confirmSearch"
+      placeholder="{{tracked ? '在当前进度中搜索公司、岗位或城市' : '搜索公司、岗位或城市'}}" placeholder-class="hint" />
+    <button wx:if="{{query}}" bindtap="clearSearch" class="clear" aria-label="清空搜索">×</button>
+  </view>
+  <view class="between filters">
+    <picker wx:if="{{!tracked}}" class="option" value="{{scope}}" range="{{scopes}}" bindchange="selectScope">
+      <view class="row pick {{scope ? 'picked' : ''}}"><text class="clip">{{scopes[scope]}}</text><view class="drop"></view></view>
+    </picker>
+    <button class="option row pick {{industry !== 'all' ? 'picked' : ''}}" bindtap="openIndustry">
+      <text class="clip">{{industry === 'all' ? '全部行业' : industry}}</text><view class="drop"></view>
+    </button>
+    <picker class="option" value="{{batchIdx}}" range="{{batches}}" bindchange="selectBatch">
+      <view class="row pick {{batchIdx ? 'picked' : ''}}"><text class="clip">{{batches[batchIdx]}}</text><view class="drop"></view></view>
+    </picker>
+    <picker wx:if="{{!tracked}}" class="option" value="{{statusIdx}}" range="{{statusLabels}}" bindchange="selectStatus">
+      <view class="row pick {{statusIdx ? 'picked' : ''}}"><text class="clip">{{statusLabels[statusIdx]}}</text><view class="drop"></view></view>
+    </picker>
+    <button wx:else class="option row pick" bindtap="reset">重置筛选</button>
+  </view>
+  <view class="row metadata">
+    <text wx:if="{{tracked}}">{{statusLabels[statusIdx]}} · {{count}} 条</text>
+    <text wx:elif="{{updated}}">{{updated}} 更新</text>
+    <button wx:if="{{!tracked && hiddenCount}}" bindtap="restore" class="restore">恢复隐藏 ({{hiddenCount}})</button>
+    <button wx:if="{{!tracked && filtered}}" bindtap="reset" class="reset">重置</button>
+  </view>
+
+  <view class="card listing" wx:for="{{rows}}" wx:key="id" bindtap="detail" data-id="{{item.id}}" hover-class="press">
+    <view class="row identity">
+      <view class="monogram tone-{{item.tone}}" aria-hidden="true">{{item.first}}</view>
+      <view class="name-block">
+        <view class="clip company">{{item.name}}</view>
+        <view class="clip place">{{item.location}}</view>
+      </view>
+      <button wx:if="{{!tracked}}" class="actions" catchtap="more" data-id="{{item.id}}" aria-label="更多操作">•••</button>
+      <view wx:else class="progress {{item.outcome}}">{{item.tag}}</view>
+    </view>
+    <view class="role">{{item.role}}</view>
+    <view class="row card-foot">
+      <view wx:if="{{!tracked && item.tag}}" class="clip batch">{{item.tag}}</view>
+      <text class="clip clock {{item.expired ? 'expired' : ''}}">{{item.time}}</text>
+      <button wx:if="{{!tracked}}" catchtap="apply" data-id="{{item.id}}" class="apply {{item.applied ? 'applied' : ''}}">
+        {{item.applied ? '✓ 已投递' : '标记投递'}}
+      </button>
+      <view wx:else class="row manage">管理进度<view class="arrow"></view></view>
+    </view>
+  </view>
+  <view wx:if="{{!count}}" class="empty card">
+    <view>{{tracked ? '当前进度中暂无匹配记录' : '没有找到匹配的招聘机会'}}</view>
+    <button wx:if="{{filtered}}" class="secondary empty-action" bindtap="reset">清除筛选</button>
+    <navigator wx:if="{{tracked}}" class="primary empty-action" open-type="switchTab" url="/pages/home/index" hover-class="press">浏览招聘机会</navigator>
+    <button wx:else class="primary empty-action" bindtap="entry">新增投递</button>
+  </view>
+  <view class="between pager" wx:if="{{pages.length > 1}}">
+    <button bindtap="flip" data-delta="-1" disabled="{{page === 1}}">上一页</button>
+    <picker bindchange="flip" range="{{pages}}" value="{{page - 1}}">
+      <view class="row jump">{{page}} / {{pages.length}}<view class="drop"></view></view>
+    </picker>
+    <button bindtap="flip" data-delta="1" disabled="{{page === pages.length}}">下一页</button>
+  </view>
+</view>
+<block wx:if="{{industryOpen}}">
+  <view class="veil" bindtap="closeIndustry" catchtouchmove="noop"></view>
+  <view class="industry-sheet">
+    <view class="between sheet-header"><text class="title">行业筛选</text><button bindtap="closeIndustry">取消</button></view>
+    <input class="field" placeholder="按关键词查找行业" bindinput="searchIndustry" confirm-type="search" />
+    <scroll-view class="industry-list" scroll-y>
+      <view class="industry {{industry === 'all' ? 'chosen' : ''}}" bindtap="pickIndustry" data-name="all">全部行业</view>
+      <view class="industry {{industry === item ? 'chosen' : ''}}" wx:for="{{industryOptions}}" wx:key="*this" data-name="{{item}}" bindtap="pickIndustry">{{item}}</view>
+      <view wx:if="{{!industryOptions.length}}" class="empty">未找到该行业</view>
+    </scroll-view>
+  </view>
+</block>

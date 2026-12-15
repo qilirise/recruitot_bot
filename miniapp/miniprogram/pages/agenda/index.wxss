@@ -1,0 +1,16 @@
+@import "./event-list.wxss";
+.agenda-head { color: #fff; background: linear-gradient(115deg, #103c35, #0c6c57); padding: 30rpx 32rpx 36rpx; border-radius: 32rpx; }
+.agenda-head .date { font-size: 24rpx; color: #c7e7db; }
+.agenda-head .add { margin: 0; width: auto; background: #ecf9ef; color: #0a604c; font-size: 25rpx; border-radius: 40rpx; padding: 0 24rpx; line-height: 66rpx; font-weight: 600; }
+.quantity { font-size: 39rpx; line-height: 1.4; font-weight: 600; margin: 16rpx 0 10rpx; }
+.quantity text { font-size: 60rpx; color: #ffe2a0; font-weight: 700; }
+.agenda-head .subtitle { font-size: 25rpx; color: #d4ede3; }
+.sections { margin: 30rpx 0 22rpx; }
+.sections button, .filters button, .more { margin: 0; padding: 0; width: auto; background: none; color: #687a73; }
+.sections button { font-size: 32rpx; line-height: 72rpx; font-weight: 500; margin-right: 36rpx; border-radius: 0; }
+.sections .current { color: #123b34; font-weight: 700; border-bottom: 5rpx solid #096b55; }
+.filters button { font-size: 26rpx; line-height: 60rpx; padding: 0 32rpx; margin-right: 14rpx; border-radius: 40rpx; background: #fff; }
+.filters .selected { background: #096b55; color: #fff; font-weight: 600; }
+.empty-title { font-size: 32rpx; font-weight: 600; color: #123b34; margin-bottom: 12rpx; }
+.empty .secondary { width: 260rpx; margin: 30rpx auto 0; }
+.more { font-size: 26rpx; margin: 18rpx auto; }

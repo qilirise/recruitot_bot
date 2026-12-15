@@ -1,5 +1,7 @@
 # 27 届秋招日报
 
+另有[微信原生小程序](miniapp/README.md)，支持招聘搜索、投递与日程管理、薪资参考和网页版备份导入。开发者工具可直接导入 `miniapp`，云开发按需启用。
+
 [线上页面](https://qilirise.github.io/recruitot_bot/)由 GitHub Pages 托管。仓库内含一份可直接使用的数据快照。网页使用普通 HTML、CSS 和 JavaScript，无需构建。抓取和本地服务使用 Python 标准库。
 
 ## 本地运行
