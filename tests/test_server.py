@@ -19,7 +19,7 @@ class ServerTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()
-        for name in ["index.html", "data.js", "js/app.js", "css/main.css",
+        for name in ["index.html", "data.js", "js/app.js", "css/main.css", "assets/mark.svg",
                      ".git/config", "deepseek_config.json", "tests/spec.js", "js/a.py"]:
             target = root / name
             target.parent.mkdir(exist_ok=True)
@@ -48,7 +48,7 @@ class ServerTests(unittest.TestCase):
 
     def test_assets_and_query_parameters(self):
         self.assertEqual(self.request("/?v=1"), (200, b"index.html"))
-        for name in ["data.js", "js/app.js", "css/main.css"]:
+        for name in ["data.js", "js/app.js", "css/main.css", "assets/mark.svg"]:
             with self.subTest(name=name):
                 self.assertEqual(self.request(f"/{name}?v=2"), (200, name.encode()))
 

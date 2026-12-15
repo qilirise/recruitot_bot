@@ -2,94 +2,39 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>已投递公司追踪 · 27秋招</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的投递 · 秋招日报</title>
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/shared.css">
-<link rel="stylesheet" href="css/tracked.css">
+<link rel="stylesheet" href="css/dialog.css">
 </head>
-<body>
-<div class="wrap">
-
-  <header>
-    <h1>📮 已投递公司追踪</h1>
-    <div class="sub">你标记过「已投递」的公司都在这里 · 按行业筛选 · 进度状态与首页实时同步</div>
-    <div class="header-row">
-      <span class="badge" id="countBadge">🏢 已投递：0 家</span>
-      <a class="header-btn ghost" href="index.html">← 返回首页</a>
-      <button class="header-btn ghost" id="refreshPage">🔄 刷新</button>
-      <span class="badge" id="userBadge">👤 --</span>
-      <button class="header-btn ghost" id="doLogout">🚪 退出</button>
-    </div>
-  </header>
-
-  <div class="stats">
-    <div class="stat"><div class="num green" id="stTotal">0</div><div class="lbl">已投递公司</div></div>
-    <div class="stat"><div class="num amber" id="stAssess">0</div><div class="lbl">已测评</div></div>
-    <div class="stat"><div class="num purple" id="stItv">0</div><div class="lbl">面试中</div></div>
-    <div class="stat"><div class="num" id="stOffer">0</div><div class="lbl">已Offer</div></div>
-    <div class="stat"><div class="num red" id="stLose">0</div><div class="lbl">挂了</div></div>
-  </div>
-
-  <div class="filters">
-    <select id="filterIndustry"><option value="all">🏭 全部行业</option></select>
-    <select id="filterStage"><option value="all">🚦 全部阶段</option><option value="assessed">已测评</option><option value="interviewing">面试中</option><option value="offered">已Offer</option><option value="rejected">挂了</option></select>
-    <input type="text" id="searchInput" placeholder="🔍 搜索全库，清空后只看已投递…">
-    <span class="count-note" id="countNote"></span>
-  </div>
-
-  <div class="table-card table-scroll">
-    <table>
-      <thead>
-        <tr>
-          <th style="min-width:120px">公司</th>
-          <th style="min-width:170px">招聘岗位</th>
-          <th style="min-width:130px">行业 / 地点</th>
-          <th style="min-width:110px">批次 / 截止</th>
-          <th style="min-width:150px">投递链接 / 内推码</th>
-          <th style="min-width:170px">📮 进度追踪（点击操作）</th>
-        </tr>
-      </thead>
-      <tbody id="tableBody"></tbody>
-    </table>
-  </div>
-    <div class="pager" id="pager"></div>
-
-  <footer>
-    状态与首页共享，修改后两边自动同步 · 数据来源：<a href="https://docs.qq.com/smartsheet/DTkRMUVhoUWJXZEhJ" target="_blank" style="color:var(--primary)">27届秋招信息汇总</a>
-  </footer>
-</div>
-<div id="toast" role="status"></div>
-
-<!-- 创建投递公司模态框 -->
-<div class="modal-mask" id="entryModal">
-  <div class="modal">
-    <h3>➕ 创建投递公司</h3>
-    <div class="row">
-      <label>公司名称 *</label>
-      <input type="text" id="entryName" placeholder="如：某某科技有限公司">
-      <div class="hint">该表格中没有这家公司，创建后将出现在你的已投递列表中</div>
-    </div>
-    <div class="row">
-      <label>官网链接 *</label>
-      <input type="url" id="entryUrl" placeholder="https://www.company.com/">
-      <div class="hint">公司官网 / 投递官网地址</div>
-    </div>
-    <div class="btns">
-      <button class="no" data-close="entryModal">取消</button>
-      <button class="ok" id="saveEntry">创建并加入投递</button>
-    </div>
-  </div>
-</div>
+<body data-view="tracked">
+<header class="topbar"></header>
+<main class="wrap">
+  <section class="page-heading">
+    <h1>我的投递</h1>
+    <button class="primary" id="createEntry"><i data-icon="plus"></i>新增投递</button>
+  </section>
+  <section class="panel registry" id="registry" aria-label="已投递记录"></section>
+</main>
+<footer class="wrap">
+  <span>数据来源 <a href="https://docs.qq.com/smartsheet/DTkRMUVhoUWJXZEhJ" target="_blank" rel="noopener">腾讯文档</a> · <a href="https://offershow.cn" target="_blank" rel="noopener">OfferShow</a></span>
+  <span>27 届秋招日报</span>
+</footer>
 
 <script src="auth.js"></script>
 <script src="cloud.js"></script>
 <script src="data.js"></script>
 <script src="data_source2.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/model.js"></script>
 <script src="js/store.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/shell.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/table.js"></script>
+<script src="js/services.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

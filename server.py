@@ -17,7 +17,7 @@ PUBLIC_FILES = {
     "/auth.js", "/cloud.js", "/data.js", "/data_source2.js",
     "/deepseek_usage.js", "/offershow_data.js",
 }
-ASSET = re.compile(r"/(?:js/[\w-]+\.js|css/[\w-]+\.css)")
+ASSET = re.compile(r"/(?:js/[\w-]+\.js|css/[\w-]+\.css|assets/[\w-]+\.svg)")
 REFRESH_LOCK = Lock()
 
 

@@ -2,250 +2,100 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>27秋招日报 · 每日新开公司追踪</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>招聘看板 · 秋招日报</title>
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/shared.css">
+<link rel="stylesheet" href="css/dialog.css">
 <link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/agenda.css">
+<link rel="stylesheet" href="css/salary.css">
 </head>
-<body>
-<div class="wrap">
-
-  <header>
-    <h1>📋 27届秋招日报</h1>
-    <div class="sub">每日自动汇总「27秋招每日更新」表格 · 新开公司实时提醒 · 投递进度一站追踪</div>
-    <div class="header-row">
-      <span class="badge" id="todayBadge">📅 今天：--</span>
-      <span class="badge" id="newCountBadge">🆕 今日新开：--</span>
-      <span class="badge" id="dataTime">⏱ 数据更新：--</span>
-      <button class="header-btn ghost" id="manualRefresh">🔄 刷新数据</button>
-      <a class="header-btn" href="https://platform.deepseek.com/usage" target="_blank" rel="noopener" title="跳转 DeepSeek 平台查看余额用量" style="text-decoration:none">🤖 DeepSeek 用量</a>
-      <button class="header-btn ghost" id="openCloudModal" title="跨设备同步数据到 GitHub Gist">☁️ 云同步</button>
-      <button class="header-btn" id="openGuide">📖 使用说明</button>
-      <span class="badge" id="userBadge">👤 --</span>
-      <button class="header-btn ghost" id="doLogout">🚪 退出</button>
-    </div>
-  </header>
-
-  <div class="stats">
-    <div class="stat today"><div class="num" id="stNew">0</div><div class="lbl">今日新开公司</div><div class="mini" id="stNew7">近7天 0 家</div></div>
-    <div class="stat applied"><div class="num" id="stApplied">0</div><div class="lbl">已投递</div><div class="mini" id="stAppliedPct" title="已投递记录占全库记录的比例">--</div></div>
-    <div class="stat assess"><div class="num" id="stAssess">0</div><div class="lbl">已测评</div><div class="mini" id="stAssessPct" title="已测评记录占全库记录的比例">--</div></div>
-    <div class="stat interview"><div class="num" id="stItv">0</div><div class="lbl">面试进行中</div><div class="mini" id="stItvDetail">一面 0 · 二面 0 · 三面 0 · 四面 0</div></div>
-    <div class="stat offer"><div class="num" id="stOffer">0</div><div class="lbl">已拿 Offer</div><div class="mini" id="stLose">挂了 0 家</div></div>
-  </div>
-
-  <div class="section reminder-section">
-    <div class="section-title">📋 重要事项看板
-      <span class="hint">测评 · 面试 · 待办集中提醒 · 已过期红色 · 今天橙色 · 3天内黄色</span>
-    </div>
-    <div class="reminder-flex">
-      <div class="reminder-main">
-        <div class="section-title" style="font-size:14px">⏰ 测评提醒 <span class="tag" id="reminderCount">0</span> <button class="mini-add" data-add="assess" title="直接添加测评事项">➕ 添加</button></div>
-        <div class="reminder-grid" id="reminderGrid"></div>
-      </div>
-      <div class="interview-side">
-        <div class="section-title" style="font-size:14px">🎤 面试提醒 <span class="tag" id="itvRemindCount">0</span> <button class="mini-add" data-add="interview" title="直接添加面试事项">➕ 添加</button></div>
-        <div class="itv-remind-list" id="itvRemindList"></div>
-      </div>
-      <div class="side-cards">
-        <div class="resume-side">
-          <div class="resume-card" id="resumeCard" style="display:flex;flex-direction:column">
-            <div class="rs-head">📄 我的简历</div>
-            <div class="rs-domain" id="rsDomain">rxresu.me 在线简历编辑器</div>
-            <div class="rs-desc" id="rsDesc">用 Reactive Resume 创建 / 更新你的秋招简历，导出 PDF 随时投递</div>
-            <div class="rs-tip" id="rsTip">💡 投递前记得更新简历 · 测评/面试后用新版本</div>
-            <div class="rs-btn" id="rsBtn">打开简历编辑器 →</div>
+<body data-view="home">
+<header class="topbar"></header>
+<main class="wrap">
+  <div id="boardView">
+    <section class="welcome">
+      <img alt="" src="assets/flight.svg" class="flight">
+      <div class="date"><i data-icon="calendar"></i><span id="todayBadge"></span></div>
+      <h1 id="greeting"></h1>
+      <p>今日新开 <b id="stNew">0</b> 家公司<span class="divider"></span>近 7 天新增 <b id="stNew7">0</b> 家</p>
+    </section>
+    <div class="dashboard">
+      <section class="panel registry" id="registry" aria-label="招聘机会"></section>
+      <aside>
+        <section class="panel summary">
+          <div class="panel-title">
+            <h2>投递概览</h2>
+            <a href="tracked.html">查看全部<i data-icon="right"></i></a>
           </div>
-        </div>
-        <div class="tracked-side">
-          <a class="tracked-card" href="tracked.html">
-            <div class="tc-head">📮 已投递公司追踪</div>
-            <div class="tc-num" id="tcCount">0</div>
-            <div class="tc-lbl">家公司已投递</div>
-            <div class="tc-sub" id="tcSub">面试 0 场 · 已Offer 0 家<br>点击进入追踪管理</div>
-            <div class="tc-btn">进入追踪页 →</div>
-          </a>
-        </div>
-      </div>
+          <div class="metrics">
+            <a href="tracked.html"><i data-icon="send"></i><span>已投递</span><strong id="stApplied">0</strong></a>
+            <a href="tracked.html#assessed"><i data-icon="note"></i><span>已测评</span><strong id="stAssess">0</strong></a>
+            <a href="tracked.html#interviewing"><i data-icon="message"></i><span>面试中</span><strong id="stItv">0</strong></a>
+            <a href="tracked.html#offered"><i data-icon="trophy"></i><span>已获 Offer</span><strong id="stOffer">0</strong></a>
+          </div>
+        </section>
+        <section class="panel schedule">
+          <div class="panel-title">
+            <h2>日程提醒<button id="agendaToggle" aria-controls="agenda" aria-expanded="false" hidden>
+              <span></span><i data-icon="down"></i></button></h2>
+            <button class="add-event" data-add="assess"><i data-icon="plus"></i>添加日程</button>
+          </div>
+          <div id="agenda"></div>
+        </section>
+      </aside>
     </div>
   </div>
+  <section id="salaryView" hidden aria-label="薪资参考"></section>
+</main>
+<footer class="wrap">
+  <span>数据来源 <a href="https://docs.qq.com/smartsheet/DTkRMUVhoUWJXZEhJ" target="_blank" rel="noopener">腾讯文档</a> · <a href="https://offershow.cn" target="_blank" rel="noopener">OfferShow</a></span>
+  <span>27 届秋招日报</span>
+</footer>
 
-  <div class="section today-section">
-    <div class="today-left">
-      <div class="section-title" id="newTitle">🆕 今日新开秋招 <span class="tag" id="todayTag">NEW</span>
-        <span class="hint">点击「去投递」直达官方链接，别忘了用内推码！</span>
-      </div>
-      <div class="new-grid" id="newGrid"></div>
+<dialog id="addItemModal" aria-labelledby="addItemTitle">
+  <div class="dialog-title">
+    <h2 id="addItemTitle">添加日程</h2>
+    <button data-close="addItemModal" aria-label="关闭"><i data-icon="close"></i></button>
+  </div>
+  <div class="fields">
+    <label>公司名称<input id="addName" list="addNameList" placeholder="搜索已有公司或输入新公司名称" autocomplete="off"></label>
+    <datalist id="addNameList"></datalist>
+    <label>日程类型<select id="addType"><option value="assess">测评</option><option value="interview">面试</option></select></label>
+    <div id="addAssessFields" class="fields">
+      <div><label>测评链接</label><div class="strip-wrap" id="addStrips"></div></div>
+      <label>截止日期<input type="date" id="addDeadline"></label>
     </div>
-    <div class="d5-side">
-      <div class="d5-card">
-        <div class="d5-head">
-          <span class="t">🕒 五日内新增</span>
-          <span class="c" id="d5Count">0</span>
-        </div>
-        <div class="d5-list" id="d5List"></div>
-        <div class="d5-scroll-hint">↑ 可滚动查看近5天新开公司 ↓</div>
-      </div>
+    <div id="addItvFields" class="fields" hidden>
+      <label>面试轮次<select id="addItvStage">
+        <option value="1">一面</option><option value="2">二面</option>
+        <option value="3">三面</option><option value="4">四面</option>
+        <option value="5">群面</option><option value="6">终面</option>
+      </select></label>
+      <label>面试时间<input type="datetime-local" id="addItvTime"></label>
+      <label>面试链接<input type="url" id="addItvLink" placeholder="选填"></label>
+      <label>备注<input type="text" id="addItvNote" placeholder="选填，如会议号或地点"></label>
     </div>
   </div>
-
-  <div class="section">
-    <div class="section-title">🗂️ 全部公司追踪表 <span class="hint">点击各状态按钮即可切换 / 填写，自动保存到浏览器</span></div>
-    <div class="filters">
-      <input type="text" id="searchInput" placeholder="🔍 搜索公司名 / 招聘岗位 / 工作地点…">
-      <select id="filterDate"><option value="all">📅 全部更新日期</option><option value="today">今日新开</option><option value="7d">近7天</option><option value="30d">近30天</option></select>
-      <select id="filterBatch"><option value="all">📌 全部批次</option></select>
-      <select id="filterIndustry"><option value="all">🏭 全部行业</option></select>
-      <select id="filterStatus"><option value="all">🚦 全部状态</option><option value="notApplied">未投递</option><option value="applied">已投递</option><option value="assessed">已测评</option><option value="interviewing">面试中</option><option value="offered">已Offer</option></select>
-      <button class="header-btn ghost" style="background:var(--primary);color:#fff;border:none" id="btnReset">重置筛选</button>
-      <span class="count-note" id="countNote"></span>
-    </div>
-    <div class="table-card table-scroll">
-      <table id="mainTable">
-        <thead>
-          <tr>
-            <th style="min-width:130px">公司</th>
-            <th style="min-width:180px">招聘岗位</th>
-            <th style="min-width:120px">行业 / 地点</th>
-            <th style="min-width:120px">批次 / 截止</th>
-            <th style="min-width:160px">投递链接 / 内推码</th>
-            <th style="min-width:170px">📮 我的追踪（点击操作）</th>
-          </tr>
-        </thead>
-        <tbody id="tableBody"></tbody>
-      </table>
-    </div>
-    <div class="pager" id="pager"></div>
-  </div>
-
-  <div class="section offershow-section">
-    <div class="section-title">💰 OfferShow 薪资参考
-      <span class="tag" id="osCount">0</span>
-      <span class="hint">offershow.cn 热门薪资爆料 · 云端每30分钟自动更新 · 可搜索公司名</span>
-    </div>
-    <div class="os-search"><input type="text" id="osSearch" placeholder="🔍 输入公司名筛选（如 字节、华为、腾讯…）"></div>
-    <div class="os-grid" id="osGrid"><div style="grid-column:1/-1;text-align:center;color:var(--gray);padding:24px">加载中…</div></div>
-    <div class="os-sub-title">🕊️ WLB / 955 公司开放岗位信息 <span class="tag" id="osJobsCount">0</span>
-      <span class="hint" style="float:right;font-weight:400">静态展示 5 家 · 上下滚动查看更多</span>
-    </div>
-    <div class="os-scroll" id="osJobs"><div style="text-align:center;color:var(--gray);padding:24px">加载中…</div></div>
-  </div>
-
-  <footer>
-    数据来源：<a href="https://docs.qq.com/smartsheet/DTkRMUVhoUWJXZEhJ" target="_blank" style="color:var(--primary)">27届秋招信息汇总</a>（腾讯文档）· <a href="https://offershow.cn" target="_blank" style="color:var(--primary)">OfferShow 薪资</a><br>
-    你的投递/测评/面试/Offer 状态保存在本浏览器 localStorage 中 · 在线版由 GitHub Actions 定时更新
-  </footer>
-</div>
-
-<div id="toast" role="status"></div>
-
-<!-- 云同步模态框（GitHub Gist 跨设备同步） -->
-<div class="modal-mask" id="cloudModal">
-  <div class="modal" style="max-width:440px">
-    <h3>☁️ 云同步（跨设备共享）</h3>
-    <div style="font-size:12.5px;color:var(--gray);line-height:1.8;margin-bottom:10px">
-      将当前账号的<b>全部数据</b>（投递/测评/面试/Offer/隐藏offer）存入一个<b>非公开 GitHub Gist</b>，
-      知道链接的人可查看。跨设备请使用相同的本地用户名并绑定同一 GitHub 账号。<br>
-      <span style="color:var(--amber)">需要你的 GitHub Token（仅需 <b>gist</b> 权限，令牌保存在本浏览器，仅用于请求 GitHub API）</span>
-    </div>
-    <div id="cloudStatus" style="font-size:12.5px;margin-bottom:10px;padding:8px 10px;background:#f1f5f9;border-radius:8px"></div>
-    <div class="row" style="margin-bottom:8px">
-      <input type="password" id="cloudTokenInput" placeholder="粘贴 GitHub PAT（仅 gist 权限）" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
-    </div>
-    <div class="btns" style="justify-content:flex-end">
-      <button class="ok" id="cloudBind">🔗 绑定并同步</button>
-      <button class="ok" style="background:#3b82f6" id="cloudPullNow">⬇️ 拉取云端</button>
-      <button class="no" id="cloudUnbind" style="background:#f1f5f9;color:var(--red)">解除</button>
-      <button class="no" data-close="cloudModal">关闭</button>
-    </div>
-  </div>
-</div>
-
-<!-- 添加事项模态框（重要看板：直接添加测评/面试） -->
-<div class="modal-mask" id="addItemModal">
-  <div class="modal" style="max-width:440px">
-    <h3 id="addItemTitle">➕ 添加事项</h3>
-    <div class="row" style="margin-bottom:8px">
-      <input type="text" id="addName" list="addNameList" placeholder="输入公司名称（自动匹配，未匹配则创建自定义）" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
-      <datalist id="addNameList"></datalist>
-    </div>
-    <div class="row" style="margin-bottom:8px">
-      <select id="addType" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
-        <option value="assess">📝 测评</option>
-        <option value="interview">🎤 面试</option>
-      </select>
-    </div>
-    <div id="addAssessFields">
-      <div class="strip-wrap" id="addStrips"></div>
-      <input type="date" id="addDeadline" style="margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;width:100%;box-sizing:border-box">
-    </div>
-    <div id="addItvFields" style="display:none">
-      <select id="addItvStage" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box">
-        <option value="1">🎤 一面</option>
-        <option value="2">🎤 二面</option>
-        <option value="3">🎤 三面</option>
-        <option value="4">🎤 四面</option>
-      </select>
-      <input type="datetime-local" id="addItvTime" style="margin-top:8px;width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box">
-      <input type="url" id="addItvLink" placeholder="面试链接（可选）" style="margin-top:8px;width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box">
-      <input type="text" id="addItvNote" placeholder="备注（可选，如腾讯会议）" style="margin-top:8px;width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box">
-    </div>
-    <div class="btns" style="justify-content:flex-end;margin-top:12px">
-      <button class="ok" id="addItemSubmit">✅ 添加</button>
-      <button class="no" data-close="addItemModal">取消</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal-mask" id="guideMask">
-  <div class="modal">
-    <h3>📖 使用说明</h3>
-    <div style="font-size:13px;line-height:1.9;color:#334155">
-      <p><b>1️⃣ 数据更新</b>：在线版由 GitHub Actions 定时抓取，页面每 30 分钟检查一次更新。本地可运行「更新数据.bat」。</p>
-      <p><b>2️⃣ 今日新开</b>：顶部卡片展示「更新日期 = 今天」的新开公司，点击「去投递」直达官网。</p>
-      <p><b>3️⃣ 投递状况</b>：点击「未投递 / 已投递」按钮切换。</p>
-      <p><b>4️⃣ 测评情况</b>：点击「未测评 / 已测评」按钮切换，点「🔗 测评链接」填写测评网址和截止日期。</p>
-      <p><b>5️⃣ 面试情况</b>：点击「一面 / 二面 / 三面 / 四面」按钮弹出<b>面试时间安排</b>输入框，填写日期时间（可加备注），保存后显示在行内；再次点击可修改或清除。点击时间可标记或取消完成。</p>
-      <p><b>6️⃣ Offer 情况</b>：点击「进行中 / 已Offer / 挂了」循环切换。</p>
-      <p><b>7️⃣ 数据保存</b>：所有状态自动保存到浏览器 localStorage，关闭页面不丢失；换浏览器/清缓存会丢失。</p>
-      <p><b>8️⃣ 筛选</b>：支持按关键词、更新日期、批次、行业、状态组合筛选。搜索不到的公司可直接「创建投递公司」。</p>
-    </div>
-    <div class="btns"><button class="ok" data-close="guideMask">知道了</button></div>
-  </div>
-</div>
-
-<!-- 创建投递公司模态框 -->
-<div class="modal-mask" id="entryModal">
-  <div class="modal">
-    <h3>➕ 创建投递公司</h3>
-    <div class="row">
-      <label>公司名称 *</label>
-      <input type="text" id="entryName" placeholder="如：某某科技有限公司">
-      <div class="hint">表格中没有这家公司，创建后加入已投递追踪</div>
-    </div>
-    <div class="row">
-      <label>官网链接 *</label>
-      <input type="url" id="entryUrl" placeholder="https://www.company.com/">
-      <div class="hint">公司官网 / 投递官网地址</div>
-    </div>
-    <div class="btns">
-      <button class="no" data-close="entryModal">取消</button>
-      <button class="ok" id="saveEntry">创建并加入投递</button>
-    </div>
-  </div>
-</div>
+  <div class="btns"><button class="secondary" data-close="addItemModal">取消</button><button class="primary" id="addItemSubmit">添加日程</button></div>
+</dialog>
 <script src="auth.js"></script>
 <script src="cloud.js"></script>
 <script src="data.js"></script>
 <script src="data_source2.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/model.js"></script>
 <script src="js/store.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/shell.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/table.js"></script>
-<script src="offershow_data.js"></script>
-<script src="js/reminders.js"></script>
 <script src="js/services.js"></script>
+<script src="offershow_data.js"></script>
+<script src="js/salary.js"></script>
+<script src="js/reminders.js"></script>
 <script src="js/home.js"></script>
 <script src="js/app.js"></script>
 </body>

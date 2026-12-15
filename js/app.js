@@ -6,49 +6,32 @@
     return;
   }
   window.CURRENT_USER = user;
-  const { el, text, toast } = UI;
-  text('userBadge', '👤 ' + user.username);
-  el('doLogout').onclick = () => {
-    if (Auth.logout()) location.replace('login.html');
-    else toast('退出失败，请检查浏览器存储权限');
-  };
+  const tracked = document.body.dataset.view === 'tracked';
+  createShell(user, tracked);
 
-  const tracked = !!el('filterStage');
-  const store = createStore(user, render, toast);
+  const store = createStore(user, render, UI.toast);
   if (!store) return;
-  const controls = createProgressControls(store);
+  const controls = createProgressControls(store, tracked);
   const table = createTable(store, controls, tracked);
-  const home = tracked ? null : createHome(store, controls);
+  const home = tracked ? null : createHome(store, user);
 
   function render(changes, id) {
-    if (changes?.hided) return home.renderOpenings();
     const { catalog, track, entries } = store.state;
-    const stats = Recruitment.summarize(catalog, track, entries);
-    text(tracked ? 'stTotal' : 'stApplied', stats.applied);
-    text('stAssess', stats.assessed);
-    text('stItv', stats.interviews.length);
-    text('stOffer', stats.offered);
-    text('stLose', tracked ? stats.rejected : `挂了 ${stats.rejected} 家`);
-    if (tracked) {
-      const extra = window.SOURCE2_DATA?.records?.length;
-      text('countBadge', `🏢 已投递：${stats.applied} 家` + (extra ? ` · 总表 ${extra} 家` : ''));
-    } else {
-      home.renderProgress(stats, id);
+    if (home) {
+      if (!id || changes?.entries) home.openings();
+      if (!changes?.hided) home.progress(Recruitment.summarize(catalog, track, entries));
     }
     table.update(changes?.entries ? null : id);
+    controls.refresh(id);
   }
 
   render();
-  if (tracked) {
-    el('refreshPage').onclick = () => location.reload();
-  } else {
-    setupCloud(store);
-    setupRefresh(store, home, render, setupOfferShow());
-  }
+  setupCloud(store);
+  if (home) setupRefresh(store, home, render, renderSalary);
   if (Cloud.status().bound) {
     Cloud.pull(true).then(result => {
       if (result.ok && result.changed) store.syncLocal();
-      if (!result.ok) toast('云同步失败：' + result.msg);
+      if (!result.ok) UI.toast('云同步失败：' + result.msg);
     });
   }
 })();

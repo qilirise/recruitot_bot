@@ -138,6 +138,10 @@ const Recruitment = (() => {
     return item?.time && !item.done && Number.isFinite(+new Date(item.time));
   }
 
+  function interviewing(st) {
+    return stages.some((_, i) => pending(st.itv[i + 1]));
+  }
+
   function filterRows(rows, track, filters, today = dateKey()) {
     const { query = '', date = 'all', industry = 'all', batch = 'all', status = 'all' } = filters;
     const from = date === 'today' ? today : dateKey(today + 'T12:00', date === '7d' ? -6 : -29);
@@ -153,7 +157,7 @@ const Recruitment = (() => {
         case 'notApplied': return !st.applied;
         case 'applied': return st.applied;
         case 'assessed': return st.assess;
-        case 'interviewing': return Object.values(st.itv).some(pending);
+        case 'interviewing': return interviewing(st);
         default: return st.offer === status;
       }
     });
@@ -164,7 +168,7 @@ const Recruitment = (() => {
     const ids = new Set(Object.keys(track));
     entries.forEach(e => { if (e?.tracked) ids.add(e.id); });
     const result = {
-      applied: 0, assessed: 0, offered: 0, rejected: 0,
+      applied: 0, assessed: 0, interviewing: 0, offered: 0, rejected: 0,
       totals: stages.map(() => 0), tests: [], interviews: [],
     };
     for (const id of ids) {
@@ -179,6 +183,7 @@ const Recruitment = (() => {
         if (it.done || !(it.links?.length || it.deadline)) return;
         result.tests.push({ id, name, job: row?.v.招聘岗位 || '', it, no: index + 1, total: list.length });
       });
+      const previous = result.interviews.length;
       stages.forEach((label, index) => {
         const stage = index + 1;
         const item = st.itv[stage];
@@ -186,6 +191,7 @@ const Recruitment = (() => {
         result.totals[index]++;
         if (pending(item)) result.interviews.push({ id, name, stage, label, item });
       });
+      if (row && previous !== result.interviews.length) result.interviewing++;
     }
     result.tests.sort((a, b) => (a.it.deadline || '9999').localeCompare(b.it.deadline || '9999'));
     result.interviews.sort((a, b) => new Date(a.item.time) - new Date(b.item.time));
@@ -194,7 +200,7 @@ const Recruitment = (() => {
 
   return {
     createCatalog, compactTrack, progress, assessments, setAssessments, newAssessment,
-    setInterview, stages, dateKey, formatTime, filterRows, summarize, newId,
+    setInterview, interviewing, stages, dateKey, formatTime, filterRows, summarize, newId,
   };
 })();
 

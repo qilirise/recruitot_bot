@@ -1,4 +1,4 @@
-// 仅首页使用的外部数据和云同步控件。
+// 两页共用云同步控件，首页定时刷新数据。
 function setupCloud(store) {
   'use strict';
   const { el, text, modal, toast } = UI;
@@ -56,45 +56,7 @@ function setupCloud(store) {
   };
 }
 
-function setupOfferShow() {
-  'use strict';
-  const { el, text, esc, anchor } = UI;
-  const details = anchor('https://offershow.cn', '查看详情 →', 'os-go');
-
-  function salaries() {
-    const data = window.OFFERSHOW_DATA;
-    const list = data?.list || [];
-    const query = el('osSearch').value.trim().toLowerCase();
-    text('osCount', data?.total ?? list.length);
-    const matches = list.filter(it => !query || [it.company, it.position].join(' ').toLowerCase().includes(query));
-    el('osGrid').innerHTML = matches.map(it => `<div class="os-card">
-      <div class="c1"><span class="nm">${esc(it.company)}</span>${it.score ? `<span class="sc">评分 ${esc(it.score)}</span>` : ''}${details}</div>
-      <div class="sal">💰 ${esc(it.salary)}</div>
-      <div class="pos">${esc(it.position)}${it.salarytype ? ' · ' + esc(it.salarytype) : ''}</div>
-      <div class="meta"><span>📍 ${esc(it.city || '—')}</span><span>🎓 ${esc(it.xueli || '—')}</span>
-        <span>🏭 ${esc(it.hangye || '—')}</span><span>👥 ${esc(it.number)}</span></div>
-      ${it.remark ? `<div class="remark" title="${esc(it.remark)}">${esc(it.remark)}</div>` : ''}
-    </div>`).join('') || `<div class="os-empty">${list.length ? '未找到匹配的薪资信息' : '暂无 OfferShow 数据'}</div>`;
-  }
-
-  function render() {
-    salaries();
-    const jobs = window.OFFERSHOW_DATA?.jobs || [];
-    text('osJobsCount', window.OFFERSHOW_DATA?.jobsTotal ?? jobs.length);
-    el('osJobs').innerHTML = jobs.map(job => `<div class="os-job">
-      <div class="j1"><span class="jnm">🕊️ ${esc(job.topic_title)}</span>${details}</div>
-      <div class="jcontent">${esc(job.topic_content)}</div>
-      <div class="jstats"><span>👍 ${esc(job.like_count || 0)}</span><span>👎 ${esc(job.dislike_count || 0)}</span>
-        <span>👀 ${esc(job.topic_view_count || 0)}</span>${job.topic_votes?.length ? `<span>🗳 ${job.topic_votes.length}</span>` : ''}</div>
-    </div>`).join('') || '<div class="placeholder">暂无 WLB/955 数据</div>';
-  }
-
-  el('osSearch').oninput = salaries;
-  render();
-  return render;
-}
-
-function setupRefresh(store, home, render, renderOffers) {
+function setupRefresh(store, home, render, renderSalary) {
   'use strict';
   const { el, toast } = UI;
   const button = el('manualRefresh');
@@ -123,12 +85,12 @@ function setupRefresh(store, home, render, renderOffers) {
 
   async function refresh(manual) {
     if (button.disabled) return;
-    if (!manual && document.querySelector('.modal-mask.show,.assess-edit.show,.itv-edit.show,.rc-dl-edit.show')) return;
+    if (!manual && document.querySelector('dialog[open]')) return;
     button.disabled = true;
     try {
       const results = await Promise.all(sources.map(reload));
       if (results[0].changed || results[1].changed) store.index();
-      if (results[2].changed) renderOffers();
+      if (results[2].changed) renderSalary();
       if (manual || results[0].changed || results[1].changed || day !== Recruitment.dateKey()) render();
       day = Recruitment.dateKey();
       home.stamp();

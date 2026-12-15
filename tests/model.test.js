@@ -73,9 +73,11 @@ test('面试按场次统计，完成和清除后筛选、提醒、统计一致',
   const stats = () => summarize(catalog, track, entries);
   assert.deepEqual(stats().interviews.map(i => i.label), ['四面', '终面']);
   assert.equal(stats().interviews[0].name, '自定义');
+  assert.equal(stats().interviewing, 1);
   track.e = setInterview(track.e, 4, { time: 300, done: true });
   track.e = setInterview(track.e, 6, null);
   assert.equal(stats().interviews.length, 0);
+  assert.equal(stats().interviewing, 0);
   assert.equal(stats().totals[3], 1);
   assert.equal(filterRows(catalog.all, track, { status: 'interviewing' }).length, 0);
   assert.equal(dateKey(new Date(2026, 0, 1), -1), '2025-12-31');
