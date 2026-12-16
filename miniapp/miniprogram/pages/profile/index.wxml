@@ -2,10 +2,10 @@
   <view class="identity">
     <view class="between">
       <view class="id-block">
-        <view class="eyebrow">本机档案 · {{profiles.length}} 份</view>
+        <view class="eyebrow">{{wechat ? '微信账户 · 自动同步' : '本机账户 · 加密保存'}}</view>
         <view class="nickname">{{name}}</view>
       </view>
-      <button class="switch" bindtap="choose">{{profiles.length > 1 ? '切换档案' : '新建档案'}}</button>
+      <button class="switch" bindtap="logout" disabled="{{syncing}}">退出登录</button>
     </view>
     <view class="stats">
       <view wx:for="{{stats}}" wx:key="label" class="stat">
@@ -20,17 +20,15 @@
     <button wx:if="{{cloud}}" class="line" bindtap="refreshFeed" loading="{{updating}}" disabled="{{updating}}">刷新职位库<text class="trail">{{date}}  ›</text></button>
     <view wx:else class="line">离线职位库<text class="trail">更新于 {{date}}</text></view>
   </view>
-  <view class="caption">迁移与备份</view>
+  <view class="caption">账户与数据</view>
   <view class="card group">
-    <button class="line" bindtap="importFile">导入网页版记录<text class="trail">JSON 文件  ›</text></button>
-    <button class="line" bindtap="exportFile">导出当前档案<text class="trail">发送文件  ›</text></button>
-    <button wx:if="{{cloud}}" class="line" bindtap="remote" disabled="{{syncing}}" loading="{{syncing}}">微信云备份<text class="trail">手动管理  ›</text></button>
+    <button class="line" bindtap="importFile" disabled="{{syncing}}">导入网页版记录<text class="trail">JSON 文件  ›</text></button>
+    <button class="line" bindtap="exportFile">导出账户记录<text class="trail">发送文件  ›</text></button>
+    <button wx:if="{{wechat}}" class="line" bindtap="sync" disabled="{{syncing}}" loading="{{syncing}}">同步记录<text class="trail">{{syncText}}  ›</text></button>
     <navigator class="line" url="/pages/privacy/index">数据与隐私<text class="arrow">›</text></navigator>
   </view>
-  <view class="hint">导入会创建独立档案。{{cloud ? '只有手动备份才会上传进度。' : '当前仅保存在本机。'}}清理微信存储或更换手机前，请先导出。</view>
+  <view class="hint">{{wechat ? '修改后自动同步。换机前请确认记录已同步，遇到版本冲突请先导出。' : '记录仅保存在本机，密码无法找回。清理微信存储或更换手机前，请先导出。'}}</view>
   <view class="manage">
-    <button wx:if="{{profiles.length > 1}}" bindtap="create">新建档案</button>
-    <text wx:if="{{profiles.length > 1}}">·</text>
-    <button bindtap="remove" class="remove">删除当前档案</button>
+    <button bindtap="remove" class="remove" disabled="{{syncing}}">{{wechat ? '删除云端记录并退出' : '删除本机账户'}}</button>
   </view>
 </view>

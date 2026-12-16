@@ -4,6 +4,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { createHash } = require('node:crypto')
 const { gunzipSync } = require('node:zlib')
 const { createService } = require('../miniapp/cloudfunctions/recruit/service')
 
@@ -36,37 +37,71 @@ function database() {
 }
 
 const user = { APPID: 'app', OPENID: 'A' }
+// 旧版每个微信用户的文档 ID。升级后不需要复制或重命名已有数据。
+const accountId = createHash('sha256').update(JSON.stringify([user.APPID, user.OPENID])).digest('hex').slice(0, 32)
 const data = {
   entries: [{ id: 'draft', name: '测试企业', tracked: true }],
   track: { 's2_测试.公司': { applied: true, itv: { 1: { time: 1700000000000, note: '视频面试' } } } },
   hided: ['another']
 }
-const put = { action: 'put', revision: 0, data }
+const put = { action: 'put', accountId, revision: 0, data }
 
-test('备份只允许微信身份，忽略请求内伪造的身份，状态和写入均不回传数据', async () => {
+test('微信登录仅采用可信运行环境，首次登录不写记录，旧备份直接恢复', async () => {
   const db = database()
   const service = createService(db)
-  assert.equal((await service({ ...put, openid: 'A' }, {})).ok, false)
-  assert.equal((await service(put, { OPENID: 'A' })).ok, false)
+  const login = { action: 'login', ...user, openid: 'A', accountId: 'forged' }
+  for (const context of [{}, { OPENID: 'A' }, { APPID: 'app' }, { ...user, OPENID: '' }]) {
+    assert.equal((await service(login, context)).ok, false)
+    assert.equal((await service(put, context)).ok, false)
+  }
+  const initial = { ok: true, accountId, revision: 0, updatedAt: '', exists: false }
+  assert.deepEqual(await service(login, user), initial)
+  assert.deepEqual(await service({ action: 'login' }, user), initial)
   assert.equal(db.docs().size, 0)
+  const metadata = { revision: 7, updatedAt: '2026-01-02T03:04:05.000Z', exists: true }
+  const doc = { ...metadata, snapshot: JSON.stringify(data) }
+  db.docs().set('recruit_private/' + accountId, doc)
+  assert.deepEqual(await service(login, user), { ok: true, ...metadata, accountId, data })
+  assert.deepEqual([...db.docs().values()], [doc])
+})
+
+test('私有操作均要求账户匹配，切换微信或 AppID 后不能用旧账户读写、删除或创建数据', async () => {
+  const db = database()
+  const service = createService(db)
   const first = await service(put, user)
   assert.equal(first.ok, true)
   assert.deepEqual(Object.keys(first).sort(), ['exists', 'ok', 'revision', 'updatedAt'])
   assert.equal(first.revision, 1)
   assert.equal(first.exists, true)
   assert.equal(new Date(first.updatedAt).toISOString(), first.updatedAt)
-  assert.deepEqual(await service({ action: 'status' }, user), first)
-  assert.deepEqual(await service({ action: 'get' }, user), { ...first, data })
-  for (const other of [{ ...user, OPENID: 'B' }, { ...user, APPID: 'another' }]) {
-    const result = await service({ action: 'get', ...user, openid: 'A', id: [...db.docs().keys()][0] }, other)
-    assert.deepEqual(result, { ok: true, revision: 0, updatedAt: '', exists: false })
+  assert.deepEqual(await service({ action: 'status', accountId }, user), first)
+  assert.deepEqual(await service({ action: 'get', accountId }, user), { ...first, data })
+  for (const action of ['status', 'get', 'put', 'remove']) {
+    for (const badId of [undefined, null, '', 'other', [accountId]]) {
+      const result = await service({ action, accountId: badId, revision: 1, data }, user)
+      assert.deepEqual(Object.keys(result).sort(), ['message', 'ok'])
+      assert.equal(result.ok, false)
+    }
   }
+  for (const other of [{ ...user, OPENID: 'B' }, { ...user, APPID: 'another' }]) {
+    const forged = { ...user, openid: user.OPENID, id: accountId, accountId }
+    const session = await service({ action: 'login', ...forged }, other)
+    assert.notEqual(session.accountId, accountId)
+    assert.deepEqual(session, { ok: true, accountId: session.accountId, revision: 0, updatedAt: '', exists: false })
+    for (const action of ['status', 'get', 'put', 'remove']) {
+      const result = await service({ action, ...forged, data, revision: 0 }, other)
+      assert.equal(result.ok, false)
+      assert.equal(result.data, undefined)
+    }
+  }
+  assert.equal(db.docs().size, 1)
+  assert.deepEqual(await service({ action: 'login' }, user), { ...first, accountId, data })
 })
 
 test('同一版本的并发备份最多一次成功，删除清除快照且保留版本，旧请求不能回写', async () => {
   const db = database()
   const service = createService(db)
-  const send = e => service(e, user)
+  const send = e => service({ accountId, ...e }, user)
   const writes = await Promise.all([send(put), send(put)])
   assert.equal(writes.filter(item => item.ok).length, 1)
   assert.equal((await send({ action: 'remove', revision: 0 })).ok, false)
@@ -75,6 +110,7 @@ test('同一版本的并发备份最多一次成功，删除清除快照且保�
   assert.equal(result.exists, false)
   assert.equal(result.revision, 3)
   assert.deepEqual(await send({ action: 'get' }), result)
+  assert.deepEqual(await service({ action: 'login' }, user), { ...result, accountId })
   assert.equal([...db.docs().values()][0].snapshot, undefined)
   assert.equal((await send(put)).ok, false)
   assert.equal((await send({ ...put, revision: 3 })).revision, 4)
@@ -86,15 +122,21 @@ test('拒绝错误版本、非法快照、隐私字段和超大对象，不能�
   for (const event of [
     { ...put, revision: '0' }, { ...put, revision: -1 }, { ...put, data: [] },
     { ...put, data: { ...data, account: 'bad' } },
-    { ...put, data: { ...data, entries: [{ ...data.entries[0], token: 'secret' }] } },
+    ...['token', 'password', 'passwordHash', 'passHash', 'salt'].map(key => ({
+      ...put, data: { ...data, entries: [{ ...data.entries[0], [key]: 'secret' }] }
+    })),
     { ...put, data: { ...data, hided: ['大'.repeat(160000)] } },
-    { action: 'list' }
+    { action: 'list', accountId }
   ]) assert.equal((await service(event, user)).ok, false)
   assert.equal(db.docs().size, 0)
   db.runTransaction = async () => { throw Error('secret error') }
   const error = await service(put, user)
   assert.equal(error.ok, false)
   assert.equal(JSON.stringify(error).includes('secret'), false)
+  db.collection = () => { throw Error('secret error') }
+  const loginError = await service({ action: 'login' }, user)
+  assert.equal(loginError.ok, false)
+  assert.deepEqual(Object.keys(loginError).sort(), ['message', 'ok'])
 })
 
 const files = ['data.js', 'data_source2.js', 'offershow_data.js']
@@ -199,8 +241,87 @@ test('小程序客户端能解压云函数输出、持久缓存、发起备份�
   assert.equal(loaded.version, result.version)
   assert.equal(loaded.data.tabs[0].records.length, read(files[0]).tabs[0].records.length)
   assert.equal(await feed.fetch(loaded.version), null)
-  const start = await feed.request('status')
-  const saved = await feed.request('put', { data, revision: start.revision })
-  assert.deepEqual((await feed.request('get')).data, data)
-  assert.equal((await feed.request('remove', { revision: saved.revision })).exists, false)
+  const start = await feed.request('login')
+  const identity = { accountId: start.accountId }
+  const saved = await feed.request('put', { ...identity, data, revision: start.revision })
+  assert.deepEqual(await feed.request('status', identity), saved)
+  assert.deepEqual((await feed.request('get', identity)).data, data)
+  assert.deepEqual((await feed.request('login')).data, data)
+  assert.equal((await feed.request('remove', { ...identity, revision: saved.revision })).exists, false)
+})
+
+function client(t) {
+  const service = createService(database())
+  const storage = new Map()
+  const state = { identity: user, service, online: true }
+  const backup = global.wx
+  global.wx = {
+    getStorageSync: key => storage.get(key),
+    setStorageSync: (key, val) => storage.set(key, val),
+    removeStorageSync: key => storage.delete(key)
+  }
+  t.after(() => { global.wx = backup })
+  const feed = require('../miniapp/miniprogram/lib/feed')
+  t.mock.method(feed, 'request', async (action, payload) => {
+    if (!state.online) throw Error('offline')
+    const result = await service({ ...payload, action }, state.identity)
+    if (!result.ok) throw Error(result.message)
+    return result
+  })
+  state.open = require('../miniapp/miniprogram/lib/accounts').wechat
+  return state
+}
+
+test('自动同步串行提交，换机可恢复，微信切换不上传上一账户的暂存数据', async t => {
+  const state = client(t)
+  const account = await state.open()
+  account.save(data)
+  const first = account.flush()
+  account.save({ ...data, hided: ['最新修改'] })
+  await first
+  assert.equal(account.pending, false)
+  assert.equal((await state.service({ action: 'login' }, user)).revision, 2)
+  account.close()
+  const restored = await state.open()
+  assert.deepEqual(restored.data.hided, ['最新修改'])
+  restored.save({ ...data, hided: ['离线暂存'] })
+  state.identity = { ...user, OPENID: 'B' }
+  await assert.rejects(restored.flush(), /微信账号已变化/)
+  restored.close()
+  const other = await state.open()
+  assert.deepEqual(other.data.hided, [])
+  assert.equal(other.pending, false)
+  other.close()
+  state.identity = user
+  const resumed = await state.open()
+  assert.deepEqual(resumed.data.hided, ['离线暂存'])
+  await resumed.flush()
+  assert.equal(resumed.pending, false)
+  resumed.close()
+})
+
+test('删除空账户也能拦住旧设备的待写入请求，冲突保留本地副本直到用户确认读取云端', async t => {
+  const state = client(t)
+  const device = await state.open()
+  device.save(data)
+  state.online = false
+  await assert.rejects(device.flush(), /offline/)
+  device.close()
+  state.online = true
+  const deletion = await state.service({ action: 'remove', accountId, revision: 0 }, user)
+  assert.equal(deletion.revision, 1)
+  assert.equal((await state.service(put, user)).ok, false)
+  const pending = await state.open()
+  assert.equal(pending.conflict, true)
+  await assert.rejects(pending.flush(), /云端已有更新/)
+  await assert.rejects(pending.pull(false), /未同步/)
+  assert.deepEqual(pending.data.hided, data.hided)
+  await pending.pull(true)
+  assert.equal(pending.pending, false)
+  assert.deepEqual(pending.data.entries, [])
+  const removing = pending.remove()
+  assert.throws(() => pending.save(data), /退出/)
+  await removing
+  pending.close()
+  assert.equal((await state.service({ action: 'login' }, user)).exists, false)
 })

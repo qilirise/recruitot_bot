@@ -1,0 +1,42 @@
+<view class="login">
+  <view class="cover">
+    <image class="illustration" src="./flight.png" mode="aspectFill" aria-hidden="true"/>
+    <view class="brand">秋招日报</view>
+    <view class="slogan">让每次投递，都有下文。</view>
+  </view>
+  <view class="panel">
+    <view class="between heading">
+      <view class="welcome">{{register ? '创建账户' : '欢迎回来'}}</view>
+      <button class="toggle" disabled="{{!!busy}}" bindtap="changeMode">{{register ? '返回登录' : '注册账户'}}<text class="chevron">›</text></button>
+    </view>
+    <view wx:if="{{form}}">
+      <view class="control row">
+        <image class="glyph" src="./user.png" aria-hidden="true"/>
+        <input class="credential" placeholder="{{register ? '设置用户名，2–24 位' : '请输入本机用户名'}}" placeholder-class="placeholder" aria-label="用户名" maxlength="24" disabled="{{!!busy}}" data-field="username" bindinput="input" confirm-type="next"/>
+      </view>
+      <view class="control row">
+        <image class="glyph" src="./lock.png" aria-hidden="true"/>
+        <input class="credential" placeholder="{{register ? '设置密码，至少 8 位' : '请输入密码'}}" placeholder-class="placeholder" aria-label="密码" maxlength="64" password="{{!reveal}}" disabled="{{!!busy}}" data-field="password" bindinput="input" confirm-type="{{register ? 'next' : 'done'}}"/>
+        <button class="show" bindtap="reveal">{{reveal ? '隐藏' : '显示'}}</button>
+      </view>
+      <view class="control row" wx:if="{{register}}">
+        <image class="glyph" src="./lock.png" aria-hidden="true"/>
+        <input class="credential" placeholder="再次输入密码" placeholder-class="placeholder" aria-label="确认密码" maxlength="64" password="{{!reveal}}" disabled="{{!!busy}}" data-field="repeat" bindinput="input" bindconfirm="submit"/>
+      </view>
+      <picker wx:if="{{legacy.length}}" range="{{legacy}}" range-key="name" value="{{selected}}" bindchange="choose" disabled="{{!!busy}}">
+        <view class="between migration"><text>旧档案迁移</text><text class="pick">{{legacy[selected].name}} ﹀</text></view>
+      </picker>
+      <view class="error" wx:if="{{error || legacyError}}">{{error || legacyError}}</view>
+      <view class="between meta" wx:if="{{!register}}">
+        <view class="row"><image class="shield" src="./shield.png" aria-hidden="true"/>本机加密存储</view>
+        <button class="help" bindtap="help">登录帮助</button>
+      </view>
+      <view class="note" wx:else>密码无法找回。记录只保存在本机，换机前请先导出。</view>
+      <button class="primary submit" disabled="{{!!busy}}" loading="{{busy === 'local'}}" bindtap="submit">{{busy === 'local' ? (register ? '正在创建' : '正在解锁') : (register ? '注册并登录' : '登录')}}</button>
+      <button wx:if="{{cloud && !register}}" class="secondary submit" disabled="{{!!busy}}" loading="{{busy === 'wechat'}}" bindtap="wechat">微信一键登录</button>
+    </view>
+    <view class="foot row">
+      <text>{{register ? '注册' : '登录'}}前请阅读</text><navigator url="/pages/privacy/index">《数据与隐私》</navigator>
+    </view>
+  </view>
+</view>

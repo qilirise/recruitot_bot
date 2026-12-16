@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const store = require('../miniapp/miniprogram/lib/store')
 const feed = require('../miniapp/miniprogram/lib/feed')
+const vault = require('../miniapp/miniprogram/lib/vault')
 const M = require('../miniapp/miniprogram/lib/model')
 const pages = path.join(__dirname, '../miniapp/miniprogram/pages')
 const tap = dataset => ({ currentTarget: { dataset } })
@@ -36,21 +37,38 @@ function page(name, options = {}) {
   return instance
 }
 
-test.beforeEach(() => {
+test.beforeEach(async t => {
+  // 本文件只验证投递与日程在账户间的行为。真实密码和密文往返由 mini-store 覆盖。
+  const session = plain => ({ plain, seal: value => ({ value }), destroy() {} })
+  t.mock.method(vault, 'create', async () => session())
+  t.mock.method(vault, 'unlock', async (_, data) => session(data.value))
   message = target = ''
   confirm = true
   const disk = new Map()
   global.wx = {
     getStorageSync: key => disk.get(key),
     setStorageSync: (key, data) => disk.set(key, data),
+    removeStorageSync: key => disk.delete(key),
     setNavigationBarTitle() {},
     showToast: data => { message = data.title },
     showModal: data => data.success?.({ confirm }),
     navigateBack: data => data.success(),
     navigateTo: data => { target = data.url },
+    reLaunch: data => { target = data.url },
     setClipboardData: data => { target = data.data }
   }
   store.init()
+  await store.register('demo', 'testPass123')
+})
+
+test('退出后直接打开业务页面，均须先登录', () => {
+  store.logout()
+  for (const name of ['home', 'tracked', 'detail', 'agenda', 'entry', 'salary', 'profile']) {
+    target = ''
+    page(name, { id: 'first', kind: 'test' })
+    assert.equal(target, '/pages/login/index', name)
+    assert.equal(store.account(), null)
+  }
 })
 
 test('小程序详情按批次更新，允许复制内推、切换进度和恢复隐藏', () => {
@@ -168,7 +186,7 @@ test('同名公司手动选择批次，多次测评和多链接单独管理，�
   assert.equal(store.get(second).assess, false)
 })
 
-test('同日面试先于测评，支持六轮、撤销、重启和旧格式测评', () => {
+test('同日面试先于测评，支持六轮、撤销、重启登录和旧格式测评', async () => {
   const date = M.dateKey()
   store.save(second, { ...store.get(second), assessLink: link, assessDeadline: date })
   for (let stage = 1; stage <= 6; stage++) {
@@ -177,6 +195,8 @@ test('同日面试先于测评，支持六轮、撤销、重启和旧格式测�
     interview.save()
   }
   store.init()
+  assert.equal(store.account(), null)
+  await store.login('demo', 'testPass123')
   const agenda = page('agenda')
   assert.equal(agenda.data.todayCount, 7)
   assert.deepEqual(agenda.data.events.map(item => item.stage), [1, 2, 3, 4, 5, 6, 0])
@@ -198,12 +218,15 @@ test('同日面试先于测评，支持六轮、撤销、重启和旧格式测�
   assert.equal(store.get(second).itv[2], undefined)
 })
 
-test('切换档案后拒绝旧页面写入，存储失败保留原有数据', () => {
+test('切换账户后拒绝旧页面写入，存储失败保留原有数据', async () => {
   const entry = page('entry', { name: '本地投递' })
-  store.addProfile('其他档案')
+  store.logout()
+  await store.register('second', 'anotherPass')
+  entry.onShow()
+  assert.equal(target, '/pages/login/index')
   entry.save()
   assert.equal(store.state().entries.length, 0)
-  assert.match(message, /档案/)
+  assert.match(message, /账户|登录/)
   const detail = page('detail', { id: 'first' })
   wx.setStorageSync = () => { throw Error('storage limit') }
   detail.change(tap({ action: 'applied' }))

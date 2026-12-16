@@ -3,7 +3,7 @@ const M = require('../../lib/model')
 const { toast, eventsFor, chronological, eventUrl, actions } = require('./events')
 
 const pageSize = 15
-Page({
+store.page({
   ...actions,
   data: {
     date: '', total: 0, todayCount: 0, tests: 0, interviews: 0, history: 0,

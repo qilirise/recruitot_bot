@@ -74,7 +74,7 @@ function displayed(page, e) {
 
 function update(page, event, remove) {
   try {
-    if (store.state().profileId !== page.profileId) throw new Error('已切换档案，请刷新后重试')
+    if (store.state().profileId !== page.profileId) throw new Error('已切换账户，请刷新后重试')
     const st = store.get(event.id)
     const item = currentItem(st, event)
     if (!!item.done !== event.done) throw new Error('日程状态已变更，请重试')

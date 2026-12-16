@@ -5,7 +5,7 @@ const { readFeed } = require('./feed')
 
 const failure = message => ({ ok: false, message })
 const object = v => !!v && typeof v === 'object' && !Array.isArray(v)
-const deny = /^(?:__proto__|prototype|constructor|token|accessToken|passHash|password|sessionKey|openid|unionid|appSecret)$/i
+const deny = /^(?:__proto__|prototype|constructor|token|accessToken|passHash|passwordHash|password|salt|sessionKey|openid|unionid|appSecret)$/i
 
 // 仅收进度快照。整个快照作为 JSON 字符串存储，避免把公司名中的点号等当作数据库字段路径。
 function encode(data) {
@@ -31,11 +31,14 @@ function status(doc) {
 
 async function privateAction(db, id, event) {
   const { action, revision } = event
+  // 登录以微信当前身份为准。其他操作要求客户端仍处于同一账户，防止切换微信后误同步。
+  if (action !== 'login' && event.accountId !== id) return failure('微信账号已变化，请重新登录')
   const ref = scope => scope.collection('recruit_private').doc(id)
-  if (action === 'status' || action === 'get') {
+  if (action === 'login' || action === 'status' || action === 'get') {
     const { data } = await ref(db).get()
     const out = status(data)
-    if (action === 'get' && out.exists) out.data = JSON.parse(data.snapshot)
+    if (action === 'login') out.accountId = id
+    if (action !== 'status' && out.exists) out.data = JSON.parse(data.snapshot)
     return out
   }
   if (action !== 'put' && action !== 'remove') return failure('不支持的操作')
@@ -49,7 +52,7 @@ async function privateAction(db, id, event) {
     const doc = ref(transaction)
     const current = status((await doc.get()).data)
     if (current.revision !== revision) return failure('云端已变化，请先核对最新备份')
-    if (!upload && !current.exists) return current
+    // 即使当前云端为空，删除操作也会让其他设备离线排队的旧写入失效。
     const next = { revision: revision + 1, updatedAt: new Date().toISOString(), exists: upload }
     if (upload) next.snapshot = snapshot
     await doc.set({ data: next })
@@ -67,7 +70,7 @@ function createService(db, fetchSources) {
         return failure('请从已开通云开发的微信小程序中使用')
       }
       if (event.action === 'feed') return await readFeed(db, event, fetchSources)
-      // 只从微信运行环境取身份。客户端传入的 openid、账户名或文档 ID 均无效。
+      // 沿用旧备份的文档 ID。客户端 accountId 只用于比对，不能指定数据库查询目标。
       const id = createHash('sha256').update(JSON.stringify([APPID, OPENID])).digest('hex').slice(0, 32)
       return await privateAction(db, id, event)
     } catch {

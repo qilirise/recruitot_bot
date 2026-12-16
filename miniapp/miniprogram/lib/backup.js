@@ -6,7 +6,7 @@ const validId = value => typeof value === 'string' && value.trim() && value.leng
 const strings = list => Array.isArray(list) && list.every(v => typeof v === 'string')
 
 function check(ok) {
-  if (!ok) throw Error('备份格式不正确，未修改现有档案')
+  if (!ok) throw Error('备份格式不正确，未修改现有记录')
 }
 
 function pick(obj, fields) {

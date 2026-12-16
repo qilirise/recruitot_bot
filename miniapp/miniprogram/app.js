@@ -21,9 +21,13 @@ App({
   },
   onShow() {
     if (!store.cloudEnabled()) return
+    store.flush().catch(() => {})
     clearInterval(this.feedTimer)
     this.checkFeed()
     this.feedTimer = setInterval(() => this.checkFeed(), 30 * 60 * 1000)
   },
-  onHide() { clearInterval(this.feedTimer) }
+  onHide() {
+    clearInterval(this.feedTimer)
+    store.flush().catch(() => {})
+  }
 })

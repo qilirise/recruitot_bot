@@ -27,7 +27,7 @@ function timestamp(date, time) {
   return value
 }
 
-Page({
+store.page({
   data: {
     kind: 'entry', editing: false, fixed: false, saving: false, error: '',
     name: '', url: '', selected: null, matches: [],
@@ -127,7 +127,7 @@ Page({
     if (this.data.saving) return
     try {
       const state = store.state()
-      if (state.profileId !== this.profileId) throw new Error('已切换档案，请重新打开')
+      if (state.profileId !== this.profileId) throw new Error('已切换账户，请重新打开')
       const { kind, stage, date, time, deadline } = this.data
       const { id, entry } = this.target(state)
       const st = store.get(id)
@@ -166,7 +166,7 @@ Page({
   commit(id, next, entry, previous) {
     if (this.data.saving) return
     try {
-      if (store.state().profileId !== this.profileId) throw new Error('已切换档案，请重新打开')
+      if (store.state().profileId !== this.profileId) throw new Error('已切换账户，请重新打开')
       if (!entry && JSON.stringify(store.get(id)) !== JSON.stringify(previous)) throw new Error('记录已变更，请重新打开')
       this.setData({ saving: true })
       store.save(id, next, entry)

@@ -55,7 +55,7 @@ function load() {
       const chunks = Array.from({ length: info.parts }, (_, i) => wx.getStorageSync(cachedPart(info.slot, i)))
       return { ...unpack(chunks.join('')), version: info.version, checked: info.checked }
     }
-  } catch (_) { /* 损坏的公开缓存不影响本地档案。 */ }
+  } catch (_) { /* 损坏的公开缓存不影响账户记录。 */ }
   return { ...unpack(require('./snapshot')), version: '', checked: 0 }
 }
 

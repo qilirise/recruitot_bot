@@ -1,3 +1,3 @@
 const store = require('../../lib/store')
 const listPage = require('../../lib/list')
-Page(listPage(store, true))
+store.page(listPage(store, true))

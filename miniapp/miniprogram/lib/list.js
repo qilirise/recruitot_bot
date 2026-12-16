@@ -113,7 +113,7 @@ function listPage(store, tracked) {
       if (this.data.paused) return false
       if (expected === store.state().profileId && this.profileId === expected) return true
       this.refresh()
-      toast('已切换档案，请重新操作')
+      toast('已切换账户，请重新操作')
       return false
     },
     onShow() {
@@ -133,7 +133,7 @@ function listPage(store, tracked) {
     },
     onHide() {
       clearTimeout(this.timer)
-      // tabBar 会缓存页面。下次展示前先遮住旧卡片，连同新档案的数据一次性恢复。
+      // tabBar 会缓存页面。下次展示前先遮住旧卡片，连同新账户的数据一次性恢复。
       this.setData({ paused: true, query: '' })
       if (this.data.industryOpen) this.closeIndustry()
     },

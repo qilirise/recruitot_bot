@@ -156,6 +156,7 @@ test('薪资和 WLB 搜索词、已展示条数相互独立', t => {
   }
   const state = { salary, profileId: 'A' }
   t.mock.method(store, 'state', () => state)
+  t.mock.method(store, 'page', spec => global.Page(spec))
   let screen
   global.Page = definition => { screen = page(definition) }
   require('../miniapp/miniprogram/pages/salary/index')

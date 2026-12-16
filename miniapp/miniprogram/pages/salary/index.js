@@ -34,7 +34,7 @@ function work(item, index) {
   }
 }
 
-Page({
+store.page({
   data: {
     jobs: false, query: '', rows: [], payCount: 0, jobCount: 0, count: 0, remaining: 0, updated: '',
   },

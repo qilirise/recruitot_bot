@@ -32,7 +32,7 @@ function company(row) {
   }
 }
 
-Page({
+store.page({
   ...actions,
   data: {
     company: null, expanded: false, applied: false, assess: false, offer: 'active',
@@ -64,7 +64,7 @@ Page({
   change(e) {
     try {
       const state = store.state()
-      if (this.profileId !== state.profileId) throw new Error('已切换档案，请重试')
+      if (this.profileId !== state.profileId) throw new Error('已切换账户，请重试')
       const { action, value } = e.currentTarget.dataset
       const id = this.id
       const st = store.get(id)

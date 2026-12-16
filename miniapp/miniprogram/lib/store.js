@@ -1,77 +1,87 @@
 const M = require('./model')
 const backup = require('./backup')
 const feed = require('./feed')
-const key = 'recruit.profiles.v1'
-const blank = () => ({ track: Object.create(null), entries: [], hided: [] })
-let source, current, book, saved, locked, refreshing, filter = ''
+const accounts = require('./accounts')
+let source, current, session, refreshing, filter = ''
+let generation = 0
 
-function view(record, catalog) {
-  const { id, name, data } = record
+function init() {
+  logout()
+  feed.init()
+  source = feed.load()
+}
+
+function logout() {
+  generation++
+  if (session) session.close()
+  session = current = null
+  filter = ''
+}
+
+function view(data, catalog) {
   return {
-    ...data, profileId: id, name, salary: source.salary, generatedAt: source.data.generatedAt,
+    ...data, profileId: generation, name: session.name, salary: source.salary, generatedAt: source.data.generatedAt,
     catalog: catalog || M.createCatalog(source.data, source.secondary, data.entries, data.track)
   }
 }
 
-function emptyBook(id = 'personal') {
-  return { active: id, profiles: [{ id, name: '我的秋招', data: blank() }] }
+async function open(createSession) {
+  if (session) throw Error('请先退出当前账户')
+  const token = ++generation
+  const next = await createSession()
+  if (token !== generation) { next.close(); throw Error('本次登录已取消') }
+  session = next
+  try { current = view(next.data) }
+  catch (error) { logout(); throw error }
+  return next.warning
 }
 
-function init() {
-  feed.init()
-  source = feed.load()
-  locked = false
-  try {
-    saved = wx.getStorageSync(key) || ''
-    const raw = saved ? JSON.parse(saved) : emptyBook()
-    const profiles = raw.profiles.map(r => {
-      if (!r.id || !r.name) throw Error('档案不完整')
-      return { id: r.id, name: r.name, data: backup.normalize(r.data) }
-    })
-    if (!profiles.some(p => p.id === raw.active)) throw Error('档案不存在')
-    book = { active: raw.active, profiles }
-    current = view(profiles.find(p => p.id === raw.active))
-  } catch (_) {
-    locked = true
-    book = emptyBook()
-    current = view(book.profiles[0])
-    wx.showModal({ title: '档案暂时无法读取', content: '已暂停写入，保留原数据。请检查存储并重新打开小程序。', showCancel: false })
-  }
+function account() {
+  if (!session) return null
+  const { kind, name, updatedAt, pending, conflict } = session
+  return { kind, name, updatedAt, pending, conflict }
 }
 
 function state() {
-  if (!current) init()
+  if (!current) throw Error('请先登录账户')
   return current
 }
 
-// 给存储层的序列化开销留出空间。小档案直接按最坏情况判断，不遍历正文。
-function checkSize(raw) {
-  const max = 1000000
-  if (raw.length * 3 <= max) return
-  let bytes = 0
-  for (const char of raw) {
-    const code = char.codePointAt(0)
-    bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4
-    if (bytes > max) throw Error('本机档案总量过大，请先导出并整理已有档案')
+// 从分享、历史记录、启动参数直达页面时，也必须经过登录。
+function page(spec) {
+  const guarded = { ...spec }
+  for (const method of ['onLoad', 'onShow']) {
+    guarded[method] = function (...args) {
+      if (!session || (this.sessionId && this.sessionId !== generation)) {
+        if (!this.redirected) wx.reLaunch({ url: '/pages/login/index' })
+        this.redirected = true
+        return
+      }
+      this.sessionId = generation
+      if (spec[method]) return spec[method].apply(this, args)
+    }
   }
-}
-
-function commit(next, keepCatalog = false) {
-  if (locked) throw Error('本地档案异常，已暂停写入')
-  const raw = JSON.stringify(next)
-  checkSize(raw)
-  const nextView = view(next.profiles.find(p => p.id === next.active), keepCatalog && current.catalog)
-  if ((wx.getStorageSync(key) || '') !== saved) throw Error('档案已改变，请重新打开')
-  try { wx.setStorageSync(key, raw) }
-  catch (_) { throw Error('保存失败，请导出备份并检查剩余空间') }
-  saved = raw
-  book = next
-  current = nextView
+  Page(guarded)
 }
 
 function update(patch) {
-  const profiles = book.profiles.map(p => p.id !== book.active ? p : { ...p, data: { ...p.data, ...patch } })
-  commit({ ...book, profiles }, !patch.entries)
+  const before = state()
+  const data = { ...session.data, ...patch }
+  const next = view(data, !patch.entries && before.catalog)
+  session.save(data)
+  current = next
+}
+
+async function pull(discardPending = false) {
+  const previous = session
+  await previous.pull(discardPending)
+  if (session === previous) current = view(session.data)
+}
+
+async function removeAccount() {
+  const previous = session
+  await previous.remove()
+  if (session === previous) logout()
 }
 
 function get(id) {
@@ -91,33 +101,11 @@ function createEntry(name, url) {
 }
 
 function inspect(data) {
-  checkSize(JSON.stringify({ ...book, profiles: [...book.profiles, { id: 'preview', name: '导入档案', data }] }))
+  accounts.checkSize(JSON.stringify(data), session?.kind === 'wechat' ? 384 * 1024 : 740000)
   const catalog = M.createCatalog(source.data, source.secondary, data.entries, data.track)
   const stats = M.summarize(catalog, data.track, data.entries)
   const missing = Object.keys(data.track).filter(id => !catalog.byId.has(id)).length
   return { stats, missing }
-}
-
-function addProfile(name, data = blank()) {
-  name = String(name).trim().slice(0, 30)
-  if (!name) throw Error('请填写档案名称')
-  if (book.profiles.some(p => p.name === name)) throw Error('档案名称已存在')
-  const id = M.newId('p')
-  commit({ active: id, profiles: [...book.profiles, { id, name, data: backup.normalize(data) }] })
-  filter = ''
-}
-
-function select(id) {
-  if (!book.profiles.some(p => p.id === id)) throw Error('档案不存在')
-  commit({ ...book, active: id })
-  filter = ''
-}
-
-function remove(id) {
-  const profiles = book.profiles.filter(p => p.id !== id)
-  const active = id === book.active ? profiles[0]?.id : book.active
-  commit(profiles.length ? { active, profiles } : emptyBook(M.newId('p')))
-  filter = ''
 }
 
 async function refreshFeed() {
@@ -128,11 +116,11 @@ async function refreshFeed() {
     for (const name of ['data', 'secondary', 'salary']) {
       if (next[name].generatedAt < source[name].generatedAt) throw Error('保留本机较新的职位库')
     }
-    const catalog = M.createCatalog(next.data, next.secondary, current.entries, current.track)
+    const catalog = session && M.createCatalog(next.data, next.secondary, current.entries, current.track)
     feed.persist(next)
     delete next.chunks
     source = next
-    current = view(book.profiles.find(p => p.id === book.active), catalog)
+    if (session) current = view(session.data, catalog)
     return true
   })()
   try { return await refreshing } finally { refreshing = null }
@@ -142,12 +130,14 @@ module.exports = {
   init, state, save, get, createEntry, hide: ids => update({ hided: [...new Set(ids)] }),
   setFilter: value => { filter = value },
   takeFilter() { const result = filter; filter = ''; return result },
-  addProfile, select, remove, inspect,
-  profiles: () => book.profiles.map(({ id, name }) => ({ id, name })),
-  snapshot() {
-    if (locked) throw Error('本地档案异常，请先恢复读取')
-    return backup.normalize(current)
-  },
-  cloudEnabled: feed.enabled, request: feed.request, refreshFeed,
+  page, account, logout, inspect, pull, removeAccount,
+  register: (name, password, legacyId) => open(() => accounts.local(name, password, true, legacyId)),
+  login: (name, password) => open(() => accounts.local(name, password, false)),
+  loginWechat: () => open(accounts.wechat),
+  legacyProfiles: accounts.legacyProfiles,
+  flush: () => session?.flush ? session.flush() : Promise.resolve(),
+  replace: data => update(backup.normalize(data)),
+  snapshot: () => backup.normalize(state()),
+  cloudEnabled: feed.enabled, refreshFeed,
   refreshIfDue: async () => Date.now() - source.checked >= 1800000 && refreshFeed()
 }
