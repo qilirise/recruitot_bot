@@ -52,13 +52,22 @@ async function render() {
     if (p.endsWith('/agenda/index') || p.endsWith('/detail/index')) assert(rendered.includes('event-type'))
     if (p.endsWith('/profile/index')) assert(rendered.includes('导入网页版记录'))
     if (p.endsWith('/login/index')) {
-      assert(rendered.includes('欢迎回来') && rendered.includes('注册账户'))
-      page.setData({ register: true, legacy: [{ name: '旧记录' }], cloud: true })
-      const signUp = JSON.stringify(ctx.$gwx(p + '.wxml')(page.data))
-      assert(signUp.includes('旧档案迁移') && signUp.includes('注册并登录'))
-      await store.register('LocalTest', 'sample-test-only')
+      assert(rendered.includes('微信一键登录') && rendered.includes('先浏览职位'))
+      const feed = require(path.join(root, 'lib/feed'))
+      // 编译及渲染测试只向内存中的模拟云端发送合成记录。
+      feed.request = async (action, params) => {
+        if (action === 'login') return { accountId: 'a'.repeat(32), exists: false, revision: 0, updatedAt: '' }
+        assert.equal(action, 'put')
+        return { exists: true, revision: params.revision + 1, updatedAt: new Date().toISOString() }
+      }
+      await store.loginWechat()
       id = store.state().catalog.daily[0].id
-      store.save(id, { ...store.get(id), applied: true, itv: { 1: { time: Date.now(), done: false } } })
+      await store.save(id, { ...store.get(id), applied: true, itv: { 1: { time: Date.now(), done: false } } })
+    }
+    if (p.endsWith('/migrate/index')) {
+      assert(rendered.includes('原小程序密码'))
+      page.setData({ mode: 1, profiles: [{ name: '旧记录' }] })
+      assert(JSON.stringify(ctx.$gwx(p + '.wxml')(page.data)).includes('旧记录'))
     }
     result[p] = tree
     console.log(p, Buffer.byteLength(JSON.stringify(page.data || {})), 'bytes of initial data')

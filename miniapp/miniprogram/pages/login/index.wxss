@@ -7,28 +7,17 @@ page{background:#fff}
 .panel{margin-top:-42rpx;position:relative;border-radius:44rpx 44rpx 0 0;background:#fff;padding:52rpx 52rpx calc(46rpx + env(safe-area-inset-bottom))}
 .heading{margin-bottom:42rpx}
 .welcome{font-size:44rpx;line-height:1.4;font-weight:700;color:#112f28}
-.toggle,.help,.show{color:#096b55;font-size:26rpx;line-height:58rpx}
-.toggle{font-weight:600;display:flex;align-items:center}
-.chevron{margin-left:12rpx;font-size:36rpx;line-height:48rpx}
-.control{border:2rpx solid #e3ede8;background:#f7faf8;border-radius:23rpx;height:106rpx;margin-bottom:24rpx;padding:0 28rpx}
-.control:focus-within{border-color:#378873;background:#fff}
-.glyph{width:40rpx;height:40rpx;margin-right:20rpx}
-.credential{flex:1;min-width:0;font-size:29rpx;color:#183c32;height:88rpx;line-height:1.4}
-.placeholder{color:#82978f}
-.show{margin-left:16rpx;color:#42695d}
-.migration{font-size:26rpx;color:#234a3c;margin:30rpx 0}
-.pick{max-width:430rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#096b55}
-.meta,.note{font-size:24rpx;color:#607a71;margin:0 2rpx 30rpx}
-.shield{width:30rpx;height:30rpx;margin-right:9rpx}
-.note{line-height:1.65}
+.toggle{font-size:26rpx;display:flex;align-items:center;line-height:56rpx;color:#096b55}
+.chevron{font-size:36rpx;margin-left:10rpx}
+.intro{font-size:29rpx;color:#4f7066;line-height:1.8}
+.notice{margin:34rpx 0 38rpx;padding:20rpx 18rpx;background:#f4f8f6;color:#47675e;border-radius:20rpx;font-size:23rpx}
+.shield{flex-shrink:0;width:36rpx;height:36rpx;margin-right:14rpx}
 .error{color:#ae4337;font-size:25rpx;margin:8rpx 0 16rpx}
 .submit{width:100%;min-height:102rpx;border-radius:24rpx;font-size:31rpx;margin-top:22rpx;letter-spacing:2rpx}
 .primary.submit{background:#076b53;box-shadow:0 12rpx 26rpx rgba(9,107,85,.14)}
-.foot{font-size:24rpx;margin-top:58rpx;color:#72867f;justify-content:center}
-.foot navigator{color:#096b55;line-height:52rpx}
+.consent{flex:1}
+.notice navigator{flex-shrink:0;color:#096b55;line-height:52rpx;margin-left:8rpx;font-weight:550}
 @media (min-height:700px) {
   .panel{padding-top:72rpx}
   .heading{margin-bottom:52rpx}
-  .meta{margin-top:12rpx;margin-bottom:44rpx}
-  .foot{margin-top:72rpx}
 }

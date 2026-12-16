@@ -1,6 +1,6 @@
 const M = require('../../lib/model')
 const store = require('../../lib/store')
-const { decode, webUrl, toast, currentItem, replaceItem } = require('../agenda/events')
+const { decode, webUrl, toast, ask, currentItem, replaceItem } = require('../agenda/events')
 
 function describe(row) {
   const v = row.v
@@ -66,6 +66,7 @@ store.page({
       this.setData(info)
     } catch (error) { this.setData({ error: error.message }) }
   },
+  onUnload() { this.unloaded = true },
   input(e) {
     this.setData({ [e.currentTarget.dataset.field]: e.detail.value })
   },
@@ -88,6 +89,7 @@ store.page({
     this.setData({ name, matches })
   },
   select(e) {
+    if (this.data.saving) return
     const { index, id } = e.currentTarget.dataset
     const selected = this.data.matches[index]
     if (!selected || (id && id !== selected.id)) return toast('候选公司已变化，请重新选择')
@@ -123,8 +125,8 @@ store.page({
     const entry = store.createEntry(name, '')
     return { id: entry.id, entry }
   },
-  save() {
-    if (this.data.saving) return
+  async save() {
+    if (this.data.saving || this.confirming || this.unloaded) return
     try {
       const state = store.state()
       if (state.profileId !== this.profileId) throw new Error('已切换账户，请重新打开')
@@ -151,30 +153,28 @@ store.page({
         const item = { ...original, time: when, link, note, done: !!(original && original.done) }
         next = M.setInterview(st, stage, item)
         if (!original && st.itv[stage]) {
-          wx.showModal({
-            title: '替换已有面试？',
-            content: this.data.name + '已有' + M.stages[stage - 1] + '安排，替换会覆盖该轮原有信息。',
-            confirmText: '替换',
-            success: result => { if (result.confirm) this.commit(id, next, entry, st) }
-          })
-          return
+          this.confirming = true
+          try {
+            if (!await ask({
+              title: '替换已有面试？',
+              content: this.data.name + '已有' + M.stages[stage - 1] + '安排，替换会覆盖该轮原有信息。',
+              confirmText: '替换'
+            })) return
+          } finally { this.confirming = false }
         }
       }
-      this.commit(id, next, entry, st)
-    } catch (error) { toast(error.message) }
-  },
-  commit(id, next, entry, previous) {
-    if (this.data.saving) return
-    try {
+      if (this.unloaded) return
       if (store.state().profileId !== this.profileId) throw new Error('已切换账户，请重新打开')
-      if (!entry && JSON.stringify(store.get(id)) !== JSON.stringify(previous)) throw new Error('记录已变更，请重新打开')
+      if (!entry && JSON.stringify(store.get(id)) !== JSON.stringify(st)) throw new Error('记录已变更，请重新打开')
       this.setData({ saving: true })
-      store.save(id, next, entry)
+      await store.save(id, next, entry)
+      if (this.unloaded || store.state().profileId !== this.profileId) return
       wx.navigateBack({
-        success: () => toast('已保存'),
+        success: () => toast('已保存到云端'),
         fail: () => wx.redirectTo({ url: '/pages/detail/index?id=' + encodeURIComponent(id) })
       })
     } catch (error) {
+      if (this.unloaded) return
       this.setData({ saving: false })
       toast(error.message)
     }

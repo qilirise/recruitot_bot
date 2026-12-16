@@ -15,3 +15,5 @@
 .manage{display:flex;align-items:center;justify-content:center;color:#a5b7b0}
 .manage button{color:#096b55;font-size:25rpx;padding:20rpx 26rpx}
 .manage .remove{color:#a74c42}
+
+.tools{margin-top:6rpx}

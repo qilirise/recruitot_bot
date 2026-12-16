@@ -51,7 +51,7 @@ async function privateAction(db, id, event) {
   const outcome = await db.runTransaction(async transaction => {
     const doc = ref(transaction)
     const current = status((await doc.get()).data)
-    if (current.revision !== revision) return failure('云端已变化，请先核对最新备份')
+    if (current.revision !== revision) return failure('云端已变化，请在「我的」刷新云端记录')
     // 即使当前云端为空，删除操作也会让其他设备离线排队的旧写入失效。
     const next = { revision: revision + 1, updatedAt: new Date().toISOString(), exists: upload }
     if (upload) next.snapshot = snapshot
@@ -75,7 +75,7 @@ function createService(db, fetchSources) {
       return await privateAction(db, id, event)
     } catch {
       // 不在响应或日志中返回 SDK 错误、文档 ID、用户输入、源文件内容。
-      return failure(event && event.action === 'feed' ? '职位库暂时无法更新，请稍后重试' : '云端操作未完成，请核对备份状态后重试')
+      return failure(event && event.action === 'feed' ? '职位库暂时无法更新，请稍后重试' : '云端操作未确认，请刷新核对后重试')
     }
   }
 }

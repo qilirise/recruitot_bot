@@ -72,46 +72,78 @@ function displayed(page, e) {
   return item && (!key || key === item.key) ? item : null
 }
 
-function update(page, event, remove) {
+function ask(options) {
+  return new Promise(resolve => wx.showModal({
+    ...options, success: result => resolve(result.confirm), fail: () => resolve(false)
+  }))
+}
+
+// 同一页面的进度与日程共用提交锁。只有云端确认且账户未变化才能刷新。
+async function write(page, change) {
+  if (page.data.saving || page.unloaded) return
+  const profileId = page.profileId
+  page.setData({ saving: true })
   try {
-    if (store.state().profileId !== page.profileId) throw new Error('已切换账户，请刷新后重试')
+    if (store.state().profileId !== profileId) throw new Error('已切换账户，请刷新后重试')
+    const message = await change()
+    if (page.unloaded || store.state().profileId !== profileId || page.profileId !== profileId) return
+    page.refresh()
+    if (message) toast(message)
+  } catch (error) {
+    if (!page.unloaded) toast(error.message)
+  } finally {
+    if (!page.unloaded) page.setData({ saving: false })
+  }
+}
+
+function update(page, event, remove, expected) {
+  return write(page, async () => {
     const st = store.get(event.id)
     const item = currentItem(st, event)
+    if (remove && JSON.stringify(item) !== expected) throw new Error('日程已变更，请核对后再删除')
     if (!!item.done !== event.done) throw new Error('日程状态已变更，请重试')
     const next = remove ? null : { ...item, done: !item.done }
-    store.save(event.id, replaceItem(st, event, next))
-    page.refresh()
-    toast(remove ? '已删除日程' : next.done ? '已标记完成' : '已移回待办')
-  } catch (error) { toast(error.message) }
+    await store.save(event.id, replaceItem(st, event, next))
+    return remove ? '已删除日程' : next.done ? '已标记完成' : '已移回待办'
+  })
 }
 
 const actions = {
+  onUnload() { this.unloaded = true },
   copy(e) {
     const data = e.currentTarget.dataset.text
     if (data) wx.setClipboardData({ data, fail: () => toast('复制失败，请重试') })
   },
   editEvent(e) {
     const item = displayed(this, e)
-    if (!item) return
+    if (!item || this.data.saving || this.confirming) return
     const kind = item.stage ? 'interview' : 'test'
     wx.navigateTo({ url: eventUrl(kind, item.id, item.stage || item.test) })
   },
   markEvent(e) {
     const item = displayed(this, e)
-    if (item) update(this, item, false)
+    if (item && !this.confirming) return update(this, item, false)
   },
-  removeEvent(e) {
+  async removeEvent(e) {
     const item = displayed(this, e)
-    if (!item) return
-    wx.showModal({
-      title: '删除这项日程？',
-      content: item.name + ' · ' + item.label + ' · ' + item.when,
-      confirmText: '删除', confirmColor: '#b74336',
-      success: result => { if (result.confirm) update(this, item, true) }
-    })
+    if (!item || this.confirming || this.data.saving) return
+    const profileId = this.profileId
+    this.confirming = true
+    try {
+      if (store.state().profileId !== profileId) throw new Error('已切换账户，请重新打开')
+      const expected = JSON.stringify(currentItem(store.get(item.id), item))
+      const confirmed = await ask({
+        title: '删除这项日程？',
+        content: item.name + ' · ' + item.label + ' · ' + item.when,
+        confirmText: '删除', confirmColor: '#b74336'
+      })
+      if (confirmed && profileId === this.profileId) return update(this, item, true, expected)
+    } catch (error) {
+      if (!this.unloaded) toast(error.message)
+    } finally { this.confirming = false }
   }
 }
 
 module.exports = {
-  toast, decode, webUrl, eventsFor, chronological, currentItem, replaceItem, eventUrl, actions
+  toast, ask, write, decode, webUrl, eventsFor, chronological, currentItem, replaceItem, eventUrl, actions
 }

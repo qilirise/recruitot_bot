@@ -12,7 +12,8 @@
       <view class="separator"></view>
       <button bindtap="recent" data-scope="3">近 7 天新增 <text>{{week}}</text></button>
     </view>
-    <view class="row metrics">
+    <navigator wx:if="{{guest}}" class="guest-link" open-type="reLaunch" url="/pages/login/index">微信登录，管理投递与日程  ›</navigator>
+    <view wx:else class="row metrics">
       <button wx:for="{{metrics}}" wx:key="key" class="metric" data-status="{{item.key}}" bindtap="metric">
         <view class="number">{{item.count}}</view>{{item.label}}
       </button>

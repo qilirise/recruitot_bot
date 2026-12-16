@@ -252,19 +252,24 @@ test('小程序客户端能解压云函数输出、持久缓存、发起备份�
 
 function client(t) {
   const service = createService(database())
-  const storage = new Map()
-  const state = { identity: user, service, online: true }
+  const state = { identity: user, service, online: true, delay: null }
   const backup = global.wx
+  const storage = t.mock.fn(() => { throw Error('账户操作不得读写本机存储') })
   global.wx = {
-    getStorageSync: key => storage.get(key),
-    setStorageSync: (key, val) => storage.set(key, val),
-    removeStorageSync: key => storage.delete(key)
+    getStorageSync: storage, setStorageSync: storage, removeStorageSync: storage,
+    getStorage: storage, setStorage: storage, removeStorage: storage
   }
-  t.after(() => { global.wx = backup })
+  t.after(() => {
+    if (backup === undefined) delete global.wx
+    else global.wx = backup
+    assert.equal(storage.mock.callCount(), 0)
+  })
   const feed = require('../miniapp/miniprogram/lib/feed')
   t.mock.method(feed, 'request', async (action, payload) => {
     if (!state.online) throw Error('offline')
-    const result = await service({ ...payload, action }, state.identity)
+    const identity = state.identity
+    if (state.delay) await state.delay
+    const result = await service({ ...payload, action }, identity)
     if (!result.ok) throw Error(result.message)
     return result
   })
@@ -272,56 +277,109 @@ function client(t) {
   return state
 }
 
-test('自动同步串行提交，换机可恢复，微信切换不上传上一账户的暂存数据', async t => {
+test('云端确认前不更新记录，慢写期间拒绝并发操作，重登从云端恢复', async t => {
   const state = client(t)
   const account = await state.open()
-  account.save(data)
-  const first = account.flush()
-  account.save({ ...data, hided: ['最新修改'] })
-  await first
-  assert.equal(account.pending, false)
-  assert.equal((await state.service({ action: 'login' }, user)).revision, 2)
+  let release
+  state.delay = new Promise(resolve => { release = resolve })
+  const saving = account.save(data)
+  assert.equal(account.busy, true)
+  assert.equal(account.revision, 0)
+  assert.deepEqual(account.data.entries, [])
+  await assert.rejects(account.save(data), /正在处理/)
+  await assert.rejects(account.pull(), /正在处理/)
+  await assert.rejects(account.remove(), /正在处理/)
+  release()
+  await saving
+  assert.equal(account.busy, false)
+  assert.equal(account.revision, 1)
+  assert.deepEqual(account.data, data)
   account.close()
+  assert.equal(account.data, null)
   const restored = await state.open()
-  assert.deepEqual(restored.data.hided, ['最新修改'])
-  restored.save({ ...data, hided: ['离线暂存'] })
-  state.identity = { ...user, OPENID: 'B' }
-  await assert.rejects(restored.flush(), /微信账号已变化/)
+  assert.equal(restored.revision, 1)
+  assert.deepEqual(restored.data.entries, data.entries)
+  assert.deepEqual(restored.data.track['s2_测试.公司'], data.track['s2_测试.公司'])
+  assert.deepEqual(restored.data.hided, data.hided)
   restored.close()
+})
+
+test('切换微信后旧会话读写与删除均失败，新账户没有上一账户的数据', async t => {
+  const state = client(t)
+  const original = await state.open()
+  await original.save(data)
+  state.identity = { ...user, OPENID: 'B' }
+  await assert.rejects(original.save({ ...data, hided: ['不应写入'] }), /微信账号已变化/)
+  await assert.rejects(original.pull(), /微信账号已变化/)
+  await assert.rejects(original.remove(), /微信账号已变化/)
+  original.close()
   const other = await state.open()
-  assert.deepEqual(other.data.hided, [])
-  assert.equal(other.pending, false)
+  assert.notEqual(other.accountId, accountId)
+  assert.equal(other.revision, 0)
+  assert.deepEqual(other.data.entries, [])
+  await other.save({ ...data, hided: ['B'] })
   other.close()
   state.identity = user
   const resumed = await state.open()
-  assert.deepEqual(resumed.data.hided, ['离线暂存'])
-  await resumed.flush()
-  assert.equal(resumed.pending, false)
+  assert.deepEqual(resumed.data.hided, data.hided)
   resumed.close()
 })
 
-test('删除空账户也能拦住旧设备的待写入请求，冲突保留本地副本直到用户确认读取云端', async t => {
+test('未联网时拒绝登录与读写，恢复网络后仅返回上次已确认的云端版本', async t => {
   const state = client(t)
   const device = await state.open()
-  device.save(data)
+  await device.save(data)
   state.online = false
-  await assert.rejects(device.flush(), /offline/)
+  await assert.rejects(state.open(), /offline/)
+  await assert.rejects(device.save({ ...data, hided: ['未确认'] }), /offline/)
+  await assert.rejects(device.pull(), /offline/)
+  await assert.rejects(device.remove(), /offline/)
+  assert.equal(device.busy, false)
+  assert.equal(device.revision, 1)
+  assert.deepEqual(device.data.hided, data.hided)
   device.close()
   state.online = true
-  const deletion = await state.service({ action: 'remove', accountId, revision: 0 }, user)
-  assert.equal(deletion.revision, 1)
-  assert.equal((await state.service(put, user)).ok, false)
-  const pending = await state.open()
-  assert.equal(pending.conflict, true)
-  await assert.rejects(pending.flush(), /云端已有更新/)
-  await assert.rejects(pending.pull(false), /未同步/)
-  assert.deepEqual(pending.data.hided, data.hided)
-  await pending.pull(true)
-  assert.equal(pending.pending, false)
-  assert.deepEqual(pending.data.entries, [])
-  const removing = pending.remove()
-  assert.throws(() => pending.save(data), /退出/)
+  const restored = await state.open()
+  assert.equal(restored.revision, 1)
+  assert.deepEqual(restored.data.hided, data.hided)
+  restored.close()
+})
+
+test('删除期间拒绝编辑，空账户删除也会阻止旧设备回写，刷新后可重新保存', async t => {
+  const state = client(t)
+  const first = await state.open()
+  const second = await state.open()
+  let release
+  state.delay = new Promise(resolve => { release = resolve })
+  const removing = first.remove()
+  await assert.rejects(first.save(data), /正在处理/)
+  release()
   await removing
-  pending.close()
+  first.close()
+  await assert.rejects(second.save(data), /云端已变化/)
+  assert.equal(second.revision, 0)
+  assert.deepEqual(second.data.entries, [])
+  await second.pull()
+  assert.equal(second.revision, 1)
+  await second.save(data)
+  assert.equal(second.revision, 2)
+  await second.remove()
+  second.close()
   assert.equal((await state.service({ action: 'login' }, user)).exists, false)
+})
+
+test('退出后的迟到响应不得让旧会话重新持有个人记录', async t => {
+  const state = client(t)
+  const original = await state.open()
+  let release
+  state.delay = new Promise(resolve => { release = resolve })
+  const saving = original.save(data)
+  original.close()
+  release()
+  await assert.rejects(saving, /重新登录/)
+  assert.equal(original.data, null)
+  await assert.rejects(original.pull(), /重新登录/)
+  const fresh = await state.open()
+  assert.deepEqual(fresh.data.entries, data.entries)
+  fresh.close()
 })

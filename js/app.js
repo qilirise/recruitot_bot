@@ -26,6 +26,7 @@
   }
 
   render();
+  setupTransfer(store);
   setupCloud(store);
   if (home) setupRefresh(store, home, render, renderSalary);
   if (Cloud.status().bound) {

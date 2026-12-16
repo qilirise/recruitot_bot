@@ -7,7 +7,7 @@ store.page({
   ...actions,
   data: {
     date: '', total: 0, todayCount: 0, tests: 0, interviews: 0, history: 0,
-    done: false, filter: 'all', events: [], remaining: 0
+    done: false, filter: 'all', events: [], remaining: 0, saving: false
   },
   onShow() {
     const { track, profileId } = store.state()

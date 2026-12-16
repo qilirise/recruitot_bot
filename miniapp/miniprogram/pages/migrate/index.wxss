@@ -1,0 +1,11 @@
+.target{font-size:25rpx;color:#54786d;margin:16rpx 0 8rpx}
+.modes{padding:8rpx;border-radius:20rpx;background:#e5efeb;margin:40rpx 0 26rpx}
+.tab{flex:1;border-radius:16rpx;color:#53746a;font-size:26rpx;padding:17rpx 0}
+.active{background:#fff;color:#08694f;font-weight:650;box-shadow:0 4rpx 12rpx #13362c09}
+.guide{color:#344f48;font-size:27rpx;line-height:1.75;margin:6rpx 0 30rpx}
+.control{padding:0 24rpx;height:96rpx;border-radius:18rpx;background:#f3f7f5;margin-bottom:20rpx}
+.control input{flex:1;min-width:0;height:80rpx}
+.glyph{height:37rpx;width:37rpx;margin-right:20rpx}
+.action{width:100%;margin-top:34rpx;min-height:92rpx}
+.tip,.error{color:#627b72;font-size:25rpx;line-height:1.7;margin:24rpx 6rpx}
+.error{color:#ae4337}

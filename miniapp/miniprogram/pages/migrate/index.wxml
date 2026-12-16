@@ -1,0 +1,32 @@
+<view class="screen">
+  <view class="target">迁入微信云账户</view>
+  <view class="title">{{name}}</view>
+  <view class="modes row">
+    <button wx:for="{{tabs}}" wx:key="*this" data-mode="{{index}}" bindtap="switchMode" class="tab {{index === mode ? 'active' : ''}}">{{item}}</button>
+  </view>
+  <view class="card">
+    <block wx:if="{{mode === 0}}">
+      <view class="guide">请输入旧版小程序在本设备上注册的账户。密码只在设备上解密旧数据。</view>
+      <view class="control row">
+        <image class="glyph" src="../login/user.png" aria-hidden="true"/>
+        <input placeholder="原小程序用户名" aria-label="原小程序用户名" maxlength="24" data-field="username" bindinput="input" disabled="{{busy}}"/>
+      </view>
+      <view class="control row">
+        <image class="glyph" src="../login/lock.png" aria-hidden="true"/>
+        <input placeholder="原小程序密码" aria-label="原小程序密码" password maxlength="64" data-field="password" bindinput="input" bindconfirm="submit" disabled="{{busy}}"/>
+      </view>
+    </block>
+    <block wx:elif="{{mode === 1}}">
+      <view class="guide">选择早期版本在此设备保存的无密码档案。请只迁移自己的求职记录。</view>
+      <picker wx:if="{{profiles.length}}" range="{{profiles}}" range-key="name" value="{{selected}}" bindchange="pick" disabled="{{busy}}">
+        <view class="field between">{{profiles[selected].name}}<text>切换 ›</text></view>
+      </picker>
+      <view wx:elif="{{!error}}" class="muted">此设备没有旧版档案</view>
+    </block>
+    <view wx:else class="guide">查找本设备上同一微信账户在旧版中尚未上传的修改。不会读取其他微信账户的记录。</view>
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+    <button class="primary action" bindtap="submit" loading="{{busy}}" disabled="{{busy || (mode === 1 && !profiles.length)}}">{{busy ? '正在核对' : '核对并迁入'}}</button>
+  </view>
+  <view class="tip">迁移时先检查云端记录，重复内容会跳过，冲突时会停止。只有核对云端成功后才可选择移除旧副本。</view>
+  <view class="tip">网页用户请返回「我的」，选择「导入网页版记录」。</view>
+</view>

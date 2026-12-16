@@ -18,6 +18,7 @@ function createShell(user, tracked) {
         </summary>
         <div class="menu">
           <a href="https://rxresu.me/dashboard/resumes" target="_blank" rel="noopener">${icon('note')}编辑简历${icon('arrowUpRight')}</a>
+          <button id="openTransfer">${icon('send')}迁移到微信</button>
           <button id="doLogout">${icon('logout')}退出登录</button>
         </div>
       </details>
@@ -39,6 +40,13 @@ function createShell(user, tracked) {
     </div>
     <div class="btns"><button class="secondary" data-close="entryModal">取消</button>
       <button class="primary" id="saveEntry">保存投递</button></div>`) +
+    dialog('transferModal', '迁移到微信小程序', `<div class="fields">
+      <p>下载当前网页账户「${esc(user.username)}」的投递、测评、面试和隐藏记录。网页原件会保留。</p>
+      <p>文件含私人链接和备注，请只发送给自己的微信文件传输助手。</p>
+      <p>用微信登录小程序，在「我的 → 导入网页版记录」中选择该文件，核对后确认迁入。</p>
+    </div>
+    <div class="btns"><button class="secondary" data-close="transferModal">取消</button>
+      <button class="primary" id="downloadTransfer">下载 JSON</button></div>`) +
     dialog('cloudModal', '云同步', `<div class="fields">
       <div id="cloudStatus"></div>
       <p>将投递、日程和隐藏记录同步至非公开 GitHub Gist。知道链接的人可以查看内容。</p>

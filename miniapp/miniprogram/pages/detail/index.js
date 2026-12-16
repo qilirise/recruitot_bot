@@ -1,6 +1,6 @@
 const store = require('../../lib/store')
 const M = require('../../lib/model')
-const { decode, webUrl, toast, eventsFor, chronological, eventUrl, actions } = require('../agenda/events')
+const { decode, webUrl, write, eventsFor, chronological, eventUrl, actions } = require('../agenda/events')
 
 function company(row) {
   const v = row.v
@@ -37,7 +37,7 @@ store.page({
   data: {
     company: null, expanded: false, applied: false, assess: false, offer: 'active',
     results: [{ id: 'active', name: '进行中' }, { id: 'offered', name: '已获 Offer' }, { id: 'rejected', name: '未通过' }],
-    hidden: false, events: [], testCount: 0, error: ''
+    hidden: false, events: [], testCount: 0, error: '', saving: false
   },
   onLoad(options) { this.id = decode(options.id) },
   onShow() { this.refresh() },
@@ -62,25 +62,24 @@ store.page({
   },
   expand() { this.setData({ expanded: !this.data.expanded }) },
   change(e) {
-    try {
+    return write(this, async () => {
       const state = store.state()
-      if (this.profileId !== state.profileId) throw new Error('已切换账户，请重试')
       const { action, value } = e.currentTarget.dataset
       const id = this.id
       const st = store.get(id)
       if (action === 'hide') {
-        store.hide(this.data.hidden ? state.hided.filter(key => key !== id) : [...state.hided, id])
-        toast(this.data.hidden ? '已在首页恢复' : '已从首页隐藏')
+        const hidden = this.data.hidden
+        await store.hide(hidden ? state.hided.filter(key => key !== id) : [...state.hided, id])
+        return hidden ? '已在首页恢复' : '已从首页隐藏'
       } else if (action === 'applied') {
-        store.save(id, { ...st, applied: !st.applied })
+        await store.save(id, { ...st, applied: !st.applied })
       } else if (action === 'assess') {
         const list = M.assessments(st).map(item => ({ ...item, done: !st.assess }))
-        store.save(id, list.length ? M.setAssessments(st, list) : { ...st, assess: !st.assess })
+        await store.save(id, list.length ? M.setAssessments(st, list) : { ...st, assess: !st.assess })
       } else if (action === 'result') {
-        store.save(id, { ...st, offer: value })
+        await store.save(id, { ...st, offer: value })
       }
-      this.refresh()
-    } catch (error) { toast(error.message) }
+    })
   },
   add(e) {
     wx.navigateTo({ url: eventUrl(e.currentTarget.dataset.kind, this.id) })

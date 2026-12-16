@@ -1,3 +1,32 @@
+// 迁移文件在浏览器内生成，下载不需要 GitHub 授权。
+function setupTransfer(store) {
+  'use strict';
+  const { el, modal, toast } = UI;
+  el('openTransfer').onclick = () => {
+    el('accountMenu').open = false;
+    modal('transferModal', true);
+  };
+  el('downloadTransfer').onclick = () => {
+    const records = store.transfer();
+    if (!records) return;
+    const link = document.createElement('a');
+    try {
+      const blob = new Blob([JSON.stringify(records)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      link.href = url;
+      link.download = '秋招日报-' + Recruitment.dateKey() + '.json';
+      document.body.append(link);
+      link.click();
+      modal('transferModal', false);
+    } catch {
+      toast('无法下载，请检查浏览器的下载设置。');
+    } finally {
+      link.remove();
+    }
+  };
+}
+
 // 两页共用云同步控件，首页定时刷新数据。
 function setupCloud(store) {
   'use strict';

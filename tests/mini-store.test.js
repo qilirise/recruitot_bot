@@ -15,26 +15,49 @@ const demoRecord = () => ({
   track: {}, entries: [{ id: 'en_abc', name: '模拟投递', tracked: true }], hided: []
 })
 
-function reset() {
-  const kv = new Map()
+const migration = require('../miniapp/miniprogram/lib/migration')
+const config = require('../miniapp/miniprogram/lib/config')
+const { createService } = require('../miniapp/cloudfunctions/recruit/service')
+
+// 复用生产环境的客户端传输、身份校验和版本逻辑，测试仅替换微信运行环境及底层存储。
+function setup(t, env = 'test') {
+  const previous = { wx: global.wx, env: config.env }
+  t.after(() => { S.logout(); config.env = previous.env; global.wx = previous.wx })
+  const disk = new Map(), docs = new Map()
+  const db = {
+    collection: name => ({ doc: id => ({
+      get: async () => ({ data: docs.get(name + '/' + id) || null }),
+      set: async ({ data }) => docs.set(name + '/' + id, data)
+    }) }),
+    runTransaction: async task => ({ result: await task(db) })
+  }
+  const service = createService(db)
+  const state = { user: 'A', disk, reads: [], sent: [] }
+  config.env = env
   global.wx = {
-    getStorageSync: k => kv.get(k) || '', setStorageSync: (k, v) => kv.set(k, v),
-    removeStorageSync: k => kv.delete(k),
+    getStorageSync(key) {
+      if (!key.startsWith('recruit.public.')) state.reads.push(key)
+      return disk.get(key) || ''
+    },
+    setStorageSync: (k, v) => disk.set(k, v),
+    removeStorageSync: k => disk.delete(k),
     getRandomValues({ length, success }) { success({ randomValues: Uint8Array.from(randomBytes(length)).buffer }) },
-    showModal() {}, showToast() {},
-    arrayBufferToBase64: value => Buffer.from(value).toString('base64'),
-    base64ToArrayBuffer: text => Uint8Array.from(Buffer.from(text, 'base64')).buffer
+    base64ToArrayBuffer: text => Uint8Array.from(Buffer.from(text, 'base64')).buffer,
+    cloud: {
+      init() {},
+      async callFunction({ data }) {
+        const identity = { APPID: 'test', OPENID: state.user }
+        state.sent.push(structuredClone(data))
+        if (state.offline) throw Error('offline')
+        if (state.delay && data.action === 'put') await state.delay
+        const result = await service(data, identity)
+        if (data.action === 'login') state.accountId = result.accountId
+        return { result }
+      }
+    }
   }
   S.init()
-  return kv
-}
-
-// 只有账户密码测试运行完整的密钥派生。其余场景隔离存储、迁移与页面交互。
-function resetForRecords(t) {
-  const session = plain => ({ plain, seal: value => ({ value }), destroy() {} })
-  t.mock.method(vault, 'create', async () => session())
-  t.mock.method(vault, 'unlock', async (_, data) => session(data.value))
-  return reset()
+  return state
 }
 
 test('微信主包只包含页面、样式和公开快照，配置和图标均有效', () => {
@@ -60,58 +83,98 @@ test('微信主包只包含页面、样式和公开快照，配置和图标均�
   assert(fs.readFileSync(path.join(root, 'lib/model.js'), 'utf8').replace(/\r\n/g, '\n').endsWith(source))
 })
 
-test('本机仅保留加密记录，错误密码不允许登录，退出及重启后需重新验证', async () => {
-  const kv = reset()
+test('没有云环境时不回退到本机账户，游客无法修改或读取旧数据', async t => {
+  const cloud = setup(t, '')
+  cloud.disk.set(accountKey, '不应读取')
+  await assert.rejects(S.loginWechat(), /云/)
   assert.equal(S.account(), null)
   assert.throws(() => S.state())
-  await assert.rejects(S.register(username, 'short'), /密码/)
-  await S.register(username, password)
-  assert.ok(S.account())
-  S.replace(demoRecord())
-  const encrypted = kv.get(accountKey)
-  assert.ok(encrypted)
-  assert.doesNotMatch(encrypted, /testPass123|模拟投递|en_abc/)
-  S.logout()
-  assert.equal(S.account(), null)
-  assert.throws(() => S.state())
-  assert.throws(() => S.snapshot())
-  await assert.rejects(S.login(username, 'badPass123'), /密码/)
-  assert.equal(S.account(), null)
-  await assert.rejects(S.register('DEMO', 'anotherPass'), /注册/)
-  assert.equal(kv.get(accountKey), encrypted)
-  await S.login(username, password)
-  assert.equal(S.state().entries[0].name, '模拟投递')
-  S.init()
-  assert.equal(S.account(), null)
-  assert.throws(() => S.state())
+  await S.browse()
+  assert.equal(S.account().kind, 'guest')
+  const id = S.state().catalog.daily[0].id
+  for (const action of [() => S.save(id, { applied: true }), () => S.hide([id]),
+    () => S.replace(demoRecord()), S.pull, S.removeAccount]) {
+    await assert.rejects(action(), /登录/)
+  }
+  assert.throws(() => S.pendingSource(), /登录/)
+  assert.equal(S.get(id).applied, false)
+  assert.deepEqual(cloud.sent, [])
+  assert.deepEqual(cloud.reads, [])
 })
 
-test('本机账号隔离，投递、隐藏与进度筛选不跨用户', async t => {
-  const kv = resetForRecords(t)
-  await S.register(username, password)
+test('登录、保存、换机与删除仅访问本人云记录，启动时不读取个人缓存', async t => {
+  const cloud = setup(t)
+  await S.loginWechat()
   const id = S.state().catalog.daily[0].id
-  S.save(id, { ...S.get(id), applied: true })
-  S.hide([id])
+  await S.save(id, { ...S.get(id), applied: true })
+  await S.hide([id])
   S.setFilter('offered')
+  assert.equal(S.account().revision, 2)
   S.logout()
-  await S.register('other', 'anotherPass')
+  assert.throws(() => S.snapshot())
+  cloud.user = 'B'
+  await S.loginWechat()
   assert.equal(S.get(id).applied, false)
   assert.deepEqual(S.state().hided, [])
   assert.equal(S.takeFilter(), '')
-  S.replace(demoRecord())
+  await S.replace(demoRecord())
   await S.removeAccount()
   assert.equal(S.account(), null)
-  assert.equal(kv.has('recruit.local.v1.other'), false)
-  assert.equal(kv.has(accountKey), true)
-  await S.login(username, password)
+  cloud.user = 'A'
+  S.init()
+  await S.loginWechat()
   assert.equal(S.get(id).applied, true)
   assert.deepEqual(S.state().hided, [id])
   assert.equal(S.state().entries.length, 0)
+  assert.deepEqual(cloud.reads, [])
+  assert.equal(cloud.disk.size, 0)
 })
 
-test('网页版备份覆盖当前用户，保留面试毫秒值和自定义进度，不带密码、账号和同步信息', async t => {
-  resetForRecords(t)
-  await S.register(username, password)
+test('离线写入与切换微信失败后不改变已确认的数据，也不落盘排队', async t => {
+  const cloud = setup(t)
+  await S.loginWechat()
+  await S.replace(demoRecord())
+  const before = S.snapshot()
+  cloud.offline = true
+  await assert.rejects(S.hide(['failed']), /网络|云端/)
+  await assert.rejects(S.pull())
+  cloud.offline = false
+  cloud.user = 'B'
+  await assert.rejects(S.hide(['wrong-user']), /微信|登录/)
+  assert.deepEqual(S.snapshot(), before)
+  assert.equal(S.account().revision, 1)
+  S.logout()
+  cloud.user = 'A'
+  await S.loginWechat()
+  assert.deepEqual(S.snapshot(), before)
+  assert.equal(cloud.disk.size, 0)
+  assert.deepEqual(cloud.reads, [])
+})
+
+test('写入中阻止再次写入、删除及拉取，退出后的旧响应不覆盖新账户', async t => {
+  const cloud = setup(t)
+  await S.loginWechat()
+  const gate = Promise.withResolvers()
+  cloud.delay = gate.promise
+  const saving = S.replace(demoRecord())
+  assert.equal(S.account().busy, true)
+  assert.equal(S.state().entries.length, 0)
+  await assert.rejects(S.hide(['late']))
+  await assert.rejects(S.removeAccount())
+  await assert.rejects(S.pull())
+  S.logout()
+  cloud.user = 'B'
+  await S.loginWechat()
+  gate.resolve()
+  await assert.rejects(saving, /退出|切换/)
+  assert.equal(S.state().entries.length, 0)
+  assert.equal(S.account().revision, 0)
+  assert.equal(cloud.sent.filter(p => p.action === 'put').length, 1)
+})
+
+test('网页版备份写入当前微信账户，保留面试毫秒值和自定义进度，不带密码、账号和同步信息', async t => {
+  const cloud = setup(t)
+  await S.loginWechat()
   const id = S.state().catalog.daily[0].id
   const empty = { applied: false, assess: false, itv: {}, offer: 'active' }
   const progress = { ...empty, applied: true, itv: { 1: { time: 1810000000000, note: '测试' }, 2: { link: 'https://example.com' } } }
@@ -119,170 +182,121 @@ test('网页版备份覆盖当前用户，保留面试毫秒值和自定义进�
     qiuzhao27_entries_v1: JSON.stringify([{ id: 'en_a', name: '模拟公司', tracked: true }]),
     qiuzhao27_hided_v1: '["abc"]', _user: 'fake', passHash: 'unused', accessToken: 'unused' }
   const parsed = B.parse(JSON.stringify(raw))
-  S.replace(parsed)
+  await S.replace(parsed)
+  assert.doesNotMatch(JSON.stringify(cloud.sent), /unused|fake|passHash|accessToken/)
   assert.deepEqual(S.get(id).itv, progress.itv)
   assert.deepEqual(Object.keys(S.state().track).sort(), [id, 'en_a'].sort())
   assert.equal(S.inspect(S.snapshot()).stats.applied, 1)
   S.init()
-  await S.login(username, password)
+  await S.loginWechat()
   assert.deepEqual(S.snapshot(), parsed)
   const file = B.serialize(S.snapshot())
   assert.doesNotMatch(file, /unused|fake|passHash|accessToken/)
   assert.deepEqual(B.parse(file), parsed)
 })
 
-test('旧档案按选择逐个迁移，不返回记录明细，最后一份迁走后清除旧入口', async t => {
-  const kv = resetForRecords(t)
+test('旧加密账户仅在正确解锁后读出，密码不传云端，上传后仍需另行清理原件', async t => {
+  const cloud = setup(t)
+  const legacy = await vault.create(password)
+  const raw = JSON.stringify(legacy.seal(JSON.stringify(demoRecord())))
+  legacy.destroy()
+  cloud.disk.set(accountKey, raw)
+  await S.loginWechat()
+  assert.deepEqual(cloud.reads, [])
+  await assert.rejects(migration.unlock('other', password), /未找到/)
+  await assert.rejects(migration.unlock(username, 'wrong-pass'), /密码|损坏/)
+  assert.equal(cloud.disk.get(accountKey), raw)
+  const source = await migration.unlock(' DEMO ', password)
+  assert.deepEqual(source.data, B.normalize(demoRecord()))
+  assert.equal(cloud.sent.length, 1)
+  await S.replace(source.data)
+  await S.pull()
+  assert.deepEqual(S.snapshot(), source.data)
+  assert.doesNotMatch(JSON.stringify(cloud.sent), /testPass123|DEMO|salt|nonce|rounds/)
+  assert.equal(cloud.disk.get(accountKey), raw)
+  source.clear()
+  assert.equal(cloud.disk.has(accountKey), false)
+})
+
+test('旧档案列表不带明细，清理仅移除指定档案，最后一份清理后删除旧键', t => {
+  const { disk } = setup(t)
   const first = { id: 'p1', name: '实习', data: demoRecord() }
   const other = { id: 'p2', name: '秋招', data: { track: {}, entries: [], hided: ['old'] } }
-  kv.set(oldKey, JSON.stringify({ active: first.id, profiles: [first, other] }))
-  S.init()
-  assert.deepEqual(S.legacyProfiles(), [{ id: 'p1', name: '实习' }, { id: 'p2', name: '秋招' }])
-  await S.register(username, password, first.id)
-  assert.deepEqual(S.snapshot(), B.normalize(first.data))
-  assert.deepEqual(JSON.parse(kv.get(oldKey)), { active: other.id, profiles: [other] })
-  S.logout()
-  await S.register('second', 'secondPass', other.id)
-  assert.deepEqual(S.snapshot(), B.normalize(other.data))
-  assert.equal(kv.has(oldKey), false)
-  S.logout()
-  await S.login(username, password)
-  assert.deepEqual(S.snapshot(), B.normalize(first.data))
+  const raw = JSON.stringify({ active: first.id, profiles: [first, other] })
+  disk.set(oldKey, raw)
+  assert.deepEqual(migration.profiles(), [{ id: 'p1', name: '实习' }, { id: 'p2', name: '秋招' }])
+  const source = migration.profile(first.id)
+  assert.deepEqual(source.data, B.normalize(first.data))
+  assert.equal(disk.get(oldKey), raw)
+  source.clear()
+  assert.deepEqual(JSON.parse(disk.get(oldKey)), { active: other.id, profiles: [other] })
+  migration.profile(other.id).clear()
+  assert.equal(disk.has(oldKey), false)
 })
 
-test('损坏、缺少或无法保存的迁移来源不会被覆盖或删除', async t => {
-  const kv = resetForRecords(t)
-  kv.set(oldKey, '{broken')
+test('旧版待同步数据只能显式读取当前微信对应的副本，清理前检查原件是否有变化', async t => {
+  const cloud = setup(t)
+  await S.loginWechat()
+  const key = 'recruit.pending.v1.' + cloud.accountId
+  const raw = JSON.stringify({ revision: 5, data: demoRecord() })
+  cloud.disk.set(key, raw)
+  S.logout()
+  cloud.user = 'B'
+  await S.loginWechat()
+  assert.throws(() => S.pendingSource(), /没有/)
+  cloud.user = 'A'
   S.init()
-  assert.throws(() => S.legacyProfiles(), /保留|旧档案/)
-  await assert.rejects(S.register(username, password, 'p1'))
-  assert.equal(kv.get(oldKey), '{broken')
-  const broken = JSON.stringify({ active: 'p1', profiles: [{ id: 'p1', name: '实习', data: {} }] })
-  kv.set(oldKey, broken)
-  await assert.rejects(S.register(username, password, 'p1'))
-  assert.equal(kv.get(oldKey), broken)
-  const source = JSON.stringify({ active: 'p1', profiles: [{ id: 'p1', name: '实习', data: demoRecord() }] })
-  kv.set(oldKey, source)
-  await assert.rejects(S.register(username, password, 'missing'))
-  wx.setStorageSync = () => { throw Error('full') }
-  await assert.rejects(S.register(username, password, 'p1'), /保存失败/)
-  assert.equal(kv.get(oldKey), source)
-  assert.equal(kv.has(accountKey), false)
-  assert.equal(S.account(), null)
+  await S.loginWechat()
+  assert.equal(S.state().entries.length, 0)
+  assert.ok(!cloud.reads.includes(key))
+  const source = S.pendingSource()
+  assert.deepEqual(source.data, B.normalize(demoRecord()))
+  assert.equal(cloud.disk.get(key), raw)
+  cloud.disk.set(key, 'changed')
+  assert.throws(() => source.clear(), /保留/)
+  assert.equal(cloud.disk.get(key), 'changed')
+  assert.ok(cloud.sent.every(request => request.action === 'login'))
 })
 
-test('旧档案清理失败时保留两份记录并提示，退出后能重新登录', async t => {
-  const kv = resetForRecords(t)
+test('损坏记录、上传失败或清理失败都不覆盖旧来源', async t => {
+  const cloud = setup(t)
+  const { disk } = cloud
+  disk.set(oldKey, '{broken')
+  assert.throws(() => migration.profiles(), /保留|旧档案/)
+  assert.equal(disk.get(oldKey), '{broken')
+  disk.set(accountKey, 'corrupt')
+  await assert.rejects(migration.unlock(username, password))
+  assert.equal(disk.get(accountKey), 'corrupt')
   const source = JSON.stringify({ active: 'p1', profiles: [{ id: 'p1', name: '实习', data: demoRecord() }] })
-  kv.set(oldKey, source)
+  disk.set(oldKey, source)
+  assert.throws(() => migration.profile('missing'))
+  const legacy = migration.profile('p1')
+  await S.loginWechat()
+  cloud.offline = true
+  await assert.rejects(S.replace(legacy.data))
+  assert.equal(S.state().entries.length, 0)
+  assert.equal(disk.get(oldKey), source)
+  cloud.offline = false
+  await S.replace(legacy.data)
   wx.removeStorageSync = () => { throw Error('busy') }
-  const warning = await S.register(username, password, 'p1')
-  assert.match(warning, /旧档案|副本/)
-  assert.equal(kv.get(oldKey), source)
-  S.logout()
-  await S.login(username, password)
-  assert.deepEqual(S.snapshot(), B.normalize(demoRecord()))
+  assert.throws(() => legacy.clear())
+  assert.equal(disk.get(oldKey), source)
+  assert.deepEqual(S.snapshot(), legacy.data)
 })
 
-test('登录页先核对密码和迁移确认，取消不修改旧档案，成功后跳转并清理输入', async t => {
-  const kv = resetForRecords(t)
-  const source = JSON.stringify({ active: 'p1', profiles: [{ id: 'p1', name: '实习', data: demoRecord() }] })
-  kv.set(oldKey, source)
-  let login, url = ''
-  global.Page = options => {
-    login = { ...options, setData(patch, done) {
-      assert.doesNotMatch(JSON.stringify(patch), /testPass123|模拟投递/)
-      Object.assign(this.data, patch)
-      if (done) done()
-    } }
-  }
-  require('../miniapp/miniprogram/pages/login/index')
-  delete global.Page
-  wx.reLaunch = options => { url = options.url }
-  login.onLoad()
-  login.changeMode()
-  assert.equal(login.data.legacy[login.data.selected].id, '')
-  login.choose({ detail: { value: '1' } })
-  const input = (field, value) => login.input({ currentTarget: { dataset: { field } }, detail: { value } })
-  input('username', username)
-  input('password', password)
-  input('repeat', 'mismatch')
-  await login.submit()
-  assert.match(login.data.error, /不一致/)
-  assert.equal(S.account(), null)
-  input('repeat', password)
-  wx.showModal = options => options.success({ confirm: false })
-  await login.submit()
-  assert.equal(kv.get(oldKey), source)
-  assert.equal(S.account(), null)
-  assert.equal(url, '')
-  wx.showModal = options => options.success({ confirm: true })
-  await login.submit()
-  assert.equal(url, '/pages/home/index')
-  assert.deepEqual(login.fields, {})
-  assert.deepEqual(S.snapshot(), B.normalize(demoRecord()))
-})
-
-test('读取失败或存储不足时不覆盖原记录，异常字段不会写入', async t => {
-  const kv = resetForRecords(t)
-  await S.register(username, password)
-  const id = S.state().catalog.daily[0].id
-  S.save(id, { ...S.get(id), applied: true })
-  const saved = kv.get(accountKey)
-  wx.setStorageSync = () => { throw Error('full') }
-  assert.throws(() => S.save(id, { ...S.get(id), applied: false }), /保存失败/)
-  assert.equal(S.get(id).applied, true)
-  assert.equal(kv.get(accountKey), saved)
-  kv.set(accountKey, 'bad')
-  S.init()
-  await assert.rejects(S.login(username, password), /损坏|密码/)
-  await assert.rejects(S.register(username, password), /注册/)
-  assert.equal(S.account(), null)
-  assert.equal(kv.get(accountKey), 'bad')
+test('异常字段及超大备份不上传，也不替换已确认记录', async t => {
+  const cloud = setup(t)
+  await S.loginWechat()
+  const current = S.snapshot()
   for (const file of ['{}','null','{};alert()','{"track":{"__proto__":{}},"entries":[],"hided":[]}']) {
     assert.throws(() => B.parse(file))
   }
-})
-
-test('备份导入经确认才覆盖当前账户，不需要云端', async t => {
-  resetForRecords(t)
-  await S.register(username, password)
-  S.hide(['原记录'])
-  let instance
-  global.Page = options => { instance = { ...options, setData(data) { Object.assign(this.data, data) } } }
-  require('../miniapp/miniprogram/pages/profile/index')
-  delete global.Page
-  instance.onShow()
   const incoming = demoRecord()
-  const before = S.snapshot()
-  wx.showModal = o => o.success({ confirm: false })
-  await instance.review(incoming, '测试')
-  assert.deepEqual(S.snapshot(), before)
-  wx.showModal = o => o.success({ confirm: true })
-  await instance.review(incoming, '测试')
-  assert.deepEqual(S.snapshot(), B.normalize(incoming))
-  assert.equal(S.inspect(S.snapshot()).stats.applied, 1)
-  assert.equal(instance.data.cloud, false)
-  let confirm
-  wx.showModal = options => { confirm = options.success }
-  const pending = instance.review(incoming, '测试')
-  S.logout()
-  await S.register('other', 'anotherPass')
-  confirm({ confirm: true })
-  await assert.rejects(pending, /账户|登录|改变/)
-  assert.equal(S.state().entries.length, 0)
-})
-
-test('大备份在确认导入前被拒绝，不改变当前用户数据', async t => {
-  const storage = resetForRecords(t)
-  await S.register(username, password)
-  const before = new Map(storage)
-  const current = S.snapshot()
-  const incoming = { track: {}, entries: [{ id: 'en_large', name: '求职'.repeat(170000), tracked: true }], hided: [] }
-  assert.throws(() => S.inspect(incoming), /过大/)
-  assert.throws(() => S.replace(incoming), /过大/)
-  assert.deepEqual(storage, before)
+  incoming.entries[0].name = '求职'.repeat(70000)
+  assert.throws(() => S.inspect(incoming), /容量|过大/)
+  await assert.rejects(S.replace(incoming), /容量|过大/)
   assert.deepEqual(S.snapshot(), current)
+  assert.equal(cloud.sent.length, 1)
 })
 
 test('无原生解码器时，分段读取中文、四字节字符和公开快照的结果与 Node 一致', () => {

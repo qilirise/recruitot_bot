@@ -34,24 +34,24 @@
         <view class="clip company">{{item.name}}</view>
         <view class="clip place">{{item.location}}</view>
       </view>
-      <button wx:if="{{!tracked}}" class="actions" catchtap="more" data-id="{{item.id}}" aria-label="更多操作">•••</button>
-      <view wx:else class="progress {{item.outcome}}">{{item.tag}}</view>
+      <button wx:if="{{!tracked && !guest}}" disabled="{{saving}}" class="actions" catchtap="more" data-id="{{item.id}}" aria-label="更多操作">•••</button>
+      <view wx:elif="{{tracked}}" class="progress {{item.outcome}}">{{item.tag}}</view>
     </view>
     <view class="role">{{item.role}}</view>
     <view class="row card-foot">
       <view wx:if="{{!tracked && item.tag}}" class="clip batch">{{item.tag}}</view>
       <text class="clip clock {{item.expired ? 'expired' : ''}}">{{item.time}}</text>
-      <button wx:if="{{!tracked}}" catchtap="apply" data-id="{{item.id}}" class="apply {{item.applied ? 'applied' : ''}}">
+      <button wx:if="{{!tracked && !guest}}" disabled="{{saving}}" catchtap="apply" data-id="{{item.id}}" class="apply {{item.applied ? 'applied' : ''}}">
         {{item.applied ? '✓ 已投递' : '标记投递'}}
       </button>
-      <view wx:else class="row manage">管理进度<view class="arrow"></view></view>
+      <view wx:elif="{{tracked}}" class="row manage">管理进度<view class="arrow"></view></view>
     </view>
   </view>
   <view wx:if="{{!count}}" class="empty card">
     <view>{{tracked ? '当前进度中暂无匹配记录' : '没有找到匹配的招聘机会'}}</view>
     <button wx:if="{{filtered}}" class="secondary empty-action" bindtap="reset">清除筛选</button>
     <navigator wx:if="{{tracked}}" class="primary empty-action" open-type="switchTab" url="/pages/home/index" hover-class="press">浏览招聘机会</navigator>
-    <button wx:else class="primary empty-action" bindtap="entry">新增投递</button>
+    <button wx:elif="{{!guest}}" class="primary empty-action" bindtap="entry">新增投递</button>
   </view>
   <view class="between pager" wx:if="{{pages.length > 1}}">
     <button bindtap="flip" data-delta="-1" disabled="{{page === 1}}">上一页</button>

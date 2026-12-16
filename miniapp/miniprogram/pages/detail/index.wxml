@@ -21,15 +21,17 @@
     </view>
   </view>
 
+  <navigator wx:if="{{guest}}" class="primary" open-type="reLaunch" url="/pages/login/index">微信登录后管理投递</navigator>
+  <block wx:else>
   <view class="card progress">
     <view class="section-name">投递进度</view>
     <view class="between markers">
-      <button class="{{applied ? 'checked' : ''}}" data-action="applied" bindtap="change">{{applied ? '✓ 已投递' : '标记投递'}}</button>
-      <button class="{{assess ? 'checked' : ''}}" data-action="assess" bindtap="change">{{assess ? '✓ 已测评' : testCount > 1 ? '完成全部测评' : '标记测评'}}</button>
+      <button class="{{applied ? 'checked' : ''}}" data-action="applied" bindtap="change" disabled="{{saving}}">{{applied ? '✓ 已投递' : '标记投递'}}</button>
+      <button class="{{assess ? 'checked' : ''}}" data-action="assess" bindtap="change" disabled="{{saving}}">{{assess ? '✓ 已测评' : testCount > 1 ? '完成全部测评' : '标记测评'}}</button>
     </view>
     <view class="muted">录用结果</view>
     <view class="row results">
-      <button wx:for="{{results}}" wx:key="id" class="{{offer === item.id ? 'chosen' : ''}}" bindtap="change" data-action="result" data-value="{{item.id}}">{{item.name}}</button>
+      <button wx:for="{{results}}" wx:key="id" class="{{offer === item.id ? 'chosen' : ''}}" bindtap="change" disabled="{{saving}}" data-action="result" data-value="{{item.id}}">{{item.name}}</button>
     </view>
   </view>
 
@@ -42,6 +44,7 @@
   </view>
   <template is="events" data="{{events, showName: false}}" />
   <view wx:if="{{!events.length}}" class="card no-events">暂未添加测评或面试安排</view>
-  <button class="hide" bindtap="change" data-action="hide">{{hidden ? '在首页恢复显示' : '在首页隐藏这条招聘'}}</button>
+  <button class="hide" bindtap="change" disabled="{{saving}}" data-action="hide">{{hidden ? '在首页恢复显示' : '在首页隐藏这条招聘'}}</button>
+  </block>
 </view>
 <view class="empty" wx:elif="{{error}}">{{error}}</view>

@@ -42,9 +42,14 @@ function normalize(raw) {
     if (value.assessList) {
       check(Array.isArray(value.assessList))
       const seen = new Set()
-      st.assessList = value.assessList.map(item => {
+      const reserved = new Set(value.assessList.map(item => item?.id))
+      st.assessList = value.assessList.map((item, index) => {
         check(object(item) && strings(item.links || []))
-        const key = validId(item.id) && !seen.has(item.id) ? item.id : M.newId('a')
+        let key = item.id
+        if (!validId(key) || seen.has(key)) {
+          key = 'a_import_' + index
+          while (reserved.has(key) || seen.has(key)) key += '_'
+        }
         seen.add(key)
         return { ...pick(item, ['deadline', 'createdAt']), id: key, done: !!item.done, links: item.links || [] }
       })

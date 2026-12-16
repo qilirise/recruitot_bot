@@ -39,16 +39,17 @@ function mockStore() {
   } }
   let filter = ''
   return {
+    account: () => ({ kind: 'wechat' }),
     state: () => state,
     get: id => model.progress(state.track, catalog.byId.get(id)),
-    save: (id, st) => { state.track[id] = st },
-    hide: ids => { state.hided = ids },
+    save: async (id, st) => { state.track[id] = st },
+    hide: async ids => { state.hided = ids },
     setFilter: key => { filter = key },
     takeFilter() { const current = filter; filter = ''; return current },
   }
 }
 
-test('机会页只传当前页，搜索默认全库，近期仅日报，支持翻页和恢复', () => {
+test('机会页只传当前页，搜索默认全库，近期仅日报，支持翻页和恢复', async () => {
   global.wx = { pageScrollTo() {}, showToast() {} }
   const home = page(listPage(mockStore(), false))
   checkBindings(home, 'pages/home/index', 'templates/registry')
@@ -59,7 +60,7 @@ test('机会页只传当前页，搜索默认全库，近期仅日报，支持�
   assert.equal(home.data.rows[0].time, '2020-02-03 已截止')
   home.flip(event({ delta: 1 }))
   assert.equal(home.data.rows.length, 11)
-  home.restore()
+  await home.restore()
   assert.equal(home.data.count, 24)
   home.selectScope(event({}, '1'))
   assert.equal(home.data.count, 26)
@@ -75,7 +76,7 @@ test('机会页只传当前页，搜索默认全库，近期仅日报，支持�
   assert.equal(home.data.count, 0)
   home.clearSearch()
   assert.deepEqual(home.data.rows.map(x => x.id), ['日报'])
-  home.apply(event({ id: '日报' }))
+  await home.apply(event({ id: '日报' }))
   assert.equal(home.data.metrics[0].count, 3)
 })
 
@@ -96,7 +97,7 @@ test('投递不受隐藏影响，概览带进度切换并清除上次搜索，�
   assert.equal(tracked.data.rows[0].tag, '已获 Offer')
 })
 
-test('自定义投递返回后定位新增公司，切换档案后清除上份档案的搜索词', () => {
+test('自定义投递返回后定位新增公司，切换账户后清除上一账户的搜索词', () => {
   global.wx = { navigateTo() {} }
   const store = mockStore()
   const tracked = page(listPage(store, true))
@@ -112,7 +113,7 @@ test('自定义投递返回后定位新增公司，切换档案后清除上份�
   assert.equal(tracked.data.query, '')
 })
 
-test('切换档案不会沿用搜索、缓存卡片、隐藏操作或尚未完成的刷新', async () => {
+test('切换账户不会沿用搜索、缓存卡片、隐藏操作或尚未完成的刷新', async () => {
   let choose, finish
   global.wx = { showActionSheet(o) { choose = o.success }, showToast() {}, stopPullDownRefresh() {} }
   const store = mockStore()
@@ -143,7 +144,7 @@ test('切换档案不会沿用搜索、缓存卡片、隐藏操作或尚未完�
   assert.deepEqual(state.hided, [])
   home.confirmSearch(event({}, 'B0'))
   state.profileId = 'C'
-  home.apply(event({ id: 'B0' }))
+  await home.apply(event({ id: 'B0' }))
   assert.equal(home.data.query, '')
   assert.deepEqual(state.track, {})
 })
@@ -179,4 +180,47 @@ test('薪资和 WLB 搜索词、已展示条数相互独立', t => {
   assert.equal(screen.data.rows.length, 12)
   screen.choose(event({ key: 'jobs' }))
   assert.equal(screen.data.query, '')
+})
+
+test('机会页等待云端确认才更新投递，失败时保留隐藏列表，旧请求不刷新新账户页面', async () => {
+  let toast = '', writes = 0
+  global.wx = { showToast(o) { toast = o.title } }
+  const store = mockStore()
+  const state = store.state()
+  state.profileId = 'A'
+  const home = page(listPage(store, false))
+  const cloud = Promise.withResolvers()
+  store.save = async (id, next) => {
+    writes++
+    await cloud.promise
+    state.track[id] = next
+  }
+  const action = event({ id: '日报' })
+  const pending = home.apply(action)
+  await home.apply(action)
+  assert.equal(home.data.saving, true)
+  assert.equal(writes, 1)
+  assert.equal(home.data.rows[0].applied, false)
+  assert.equal(toast, '')
+  cloud.resolve()
+  await pending
+  assert.equal(home.data.rows[0].applied, true)
+  assert.equal(home.data.saving, false)
+  assert.match(toast, /已标记/)
+  store.hide = async () => { throw Error('云端保存失败') }
+  await home.restore()
+  assert.equal(home.data.hiddenCount, 1)
+  assert.match(toast, /保存失败/)
+  assert.equal(home.data.saving, false)
+  const late = Promise.withResolvers()
+  store.hide = () => late.promise
+  const hiding = home.restore()
+  home.onHide()
+  state.profileId = 'B'
+  state.track = {}
+  home.onShow()
+  late.resolve()
+  await hiding
+  assert.equal(home.data.rows[0].applied, false)
+  assert.doesNotMatch(toast, /已恢复/)
 })

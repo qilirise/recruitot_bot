@@ -14,11 +14,13 @@ function init() {
 }
 
 async function request(action, params = {}) {
-  if (!active) throw Error('暂未连接云端，当前使用本机数据')
+  if (!active) throw Error('未连接微信云开发，请稍后重试')
   let res
   try {
     res = await wx.cloud.callFunction({ name: 'recruit', data: { ...params, action } })
-  } catch (_) { throw Error('无法连接云端，请稍后再试') }
+  } catch (_) {
+    throw Error(action === 'login' ? '微信登录失败，请检查网络或稍后重试' : '网络或云端异常，请刷新核对后重试')
+  }
   if (!res.result || !res.result.ok) throw Error(res.result && res.result.message || '云端暂时不可用')
   return res.result
 }

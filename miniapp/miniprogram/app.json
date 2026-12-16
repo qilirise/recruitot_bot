@@ -2,7 +2,7 @@
   "pages": [
     "pages/login/index",
     "pages/home/index", "pages/tracked/index", "pages/agenda/index", "pages/profile/index",
-    "pages/detail/index", "pages/entry/index", "pages/salary/index", "pages/privacy/index"
+    "pages/detail/index", "pages/entry/index", "pages/salary/index", "pages/privacy/index", "pages/migrate/index"
   ],
   "window": {
     "navigationBarTitleText": "秋招日报",

@@ -16,18 +16,16 @@ App({
     store.refreshIfDue().then(changed => {
       const pages = getCurrentPages()
       const current = pages[pages.length - 1]
-      if (changed && current && /pages\/(home|tracked|salary|profile)\//.test(current.route) && current.refresh) current.refresh()
+      if (changed && store.account() && current && /pages\/(home|tracked|salary|profile)\//.test(current.route) && current.refresh) current.refresh()
     }).catch(() => {})
   },
   onShow() {
     if (!store.cloudEnabled()) return
-    store.flush().catch(() => {})
     clearInterval(this.feedTimer)
     this.checkFeed()
     this.feedTimer = setInterval(() => this.checkFeed(), 30 * 60 * 1000)
   },
   onHide() {
     clearInterval(this.feedTimer)
-    store.flush().catch(() => {})
   }
 })

@@ -93,7 +93,7 @@ function toast(title) {
 function listPage(store, tracked) {
   return {
     data: {
-      tracked, scopes, statusLabels, query: '', metrics: [], rows: [],
+      tracked, scopes, statusLabels, query: '', metrics: [], rows: [], saving: false,
       scope: 0, statusIdx: tracked ? 2 : 0, batches: ['全部批次'], batchIdx: 0,
       industry: 'all', industryOpen: false, industryOptions: [], count: 0, pages: [],
     },
@@ -110,7 +110,7 @@ function listPage(store, tracked) {
       if (this.data.industryOpen) this.closeIndustry()
     },
     currentProfile(expected = this.profileId) {
-      if (this.data.paused) return false
+      if (this.data.paused || this.unloaded || !store.account()) return false
       if (expected === store.state().profileId && this.profileId === expected) return true
       this.refresh()
       toast('已切换账户，请重新操作')
@@ -137,7 +137,7 @@ function listPage(store, tracked) {
       this.setData({ paused: true, query: '' })
       if (this.data.industryOpen) this.closeIndustry()
     },
-    onUnload() { clearTimeout(this.timer) },
+    onUnload() { this.unloaded = true; clearTimeout(this.timer) },
     refresh() {
       const state = store.state()
       if (!state.catalog) return
@@ -239,18 +239,31 @@ function listPage(store, tracked) {
       this.previousEntry = entries[0] && entries[0].id
       wx.navigateTo({ url: '/pages/entry/index?name=' + encodeURIComponent(this.filters.query.trim()) })
     },
-    apply(e) {
-      if (!this.currentProfile()) return
-      const id = e.currentTarget.dataset.id
+    async write(change) {
+      if (this.data.saving || !this.currentProfile()) return
+      const profileId = this.profileId
+      this.setData({ saving: true })
       try {
-        const st = store.get(id)
-        store.save(id, { ...st, applied: !st.applied })
+        const message = await change()
+        if (!this.currentProfile(profileId)) return
         this.refresh()
-        toast(st.applied ? '已取消投递标记' : '已标记投递')
-      } catch (err) { toast(err.message) }
+        toast(message)
+      } catch (err) {
+        if (this.currentProfile(profileId)) toast(err.message)
+      } finally {
+        if (!this.unloaded) this.setData({ saving: false })
+      }
+    },
+    apply(e) {
+      const id = e.currentTarget.dataset.id
+      return this.write(async () => {
+        const st = store.get(id)
+        await store.save(id, { ...st, applied: !st.applied })
+        return st.applied ? '已取消投递标记' : '已标记投递'
+      })
     },
     more(e) {
-      if (!this.currentProfile()) return
+      if (this.data.saving || !this.currentProfile()) return
       const profileId = this.profileId
       const id = e.currentTarget.dataset.id
       const row = store.state().catalog.byId.get(id)
@@ -261,19 +274,17 @@ function listPage(store, tracked) {
         success: ({ tapIndex }) => {
           if (!this.currentProfile(profileId)) return
           if (link && tapIndex === 0) return wx.setClipboardData({ data: link.url })
-          this.saveHidden(Array.from(new Set([...store.state().hided, id])))
+          return this.saveHidden(Array.from(new Set([...store.state().hided, id])))
         },
       })
     },
     saveHidden(ids) {
-      if (!this.currentProfile()) return
-      try {
-        store.hide(ids)
-        this.refresh()
-        toast(ids.length ? '已从机会页隐藏' : '已恢复全部招聘')
-      } catch (err) { toast(err.message) }
+      return this.write(async () => {
+        await store.hide(ids)
+        return ids.length ? '已从机会页隐藏' : '已恢复全部招聘'
+      })
     },
-    restore() { this.saveHidden([]) },
+    restore() { return this.saveHidden([]) },
     async onPullDownRefresh() {
       try {
         const changed = await store.refreshFeed()

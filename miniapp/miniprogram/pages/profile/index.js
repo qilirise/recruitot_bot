@@ -1,6 +1,7 @@
 const S = require('../../lib/store')
 const B = require('../../lib/backup')
 const M = require('../../lib/model')
+const transfer = require('../../lib/transfer')
 const toast = title => wx.showToast({ title, icon: 'none' })
 const warn = error => wx.showModal({
   title: '操作未完成', content: error.message || '请稍后重试', showCancel: false
@@ -22,22 +23,14 @@ function readFile(file) {
 }
 
 S.page({
-  data: { name: '', stats: [], date: '', cloud: false, wechat: false, syncing: false, updating: false },
-  onShow() {
-    this.refresh()
-    if (this.data.wechat && S.account().pending && !S.account().conflict) {
-      S.flush().catch(() => {}).finally(() => {
-        if (S.account() && this.sessionId === S.state().profileId) this.refresh()
-      })
-    }
-  },
+  data: { name: '', stats: [], date: '', syncing: false, updating: false },
+  onShow() { this.refresh() },
   refresh() {
     const { catalog, track, entries, name, generatedAt } = S.state()
     const counts = M.summarize(catalog, track, entries)
-    const { kind, updatedAt, pending, conflict } = S.account()
-    const syncText = conflict ? '版本冲突，点此处理' : pending ? '有修改待同步' :
-      updatedAt ? M.formatTime(updatedAt) : '暂无云记录'
-    this.setData({ name, wechat: kind === 'wechat', syncText, date: generatedAt.slice(0, 10), cloud: S.cloudEnabled(),
+    const { updatedAt } = S.account()
+    const syncText = updatedAt ? M.formatTime(updatedAt) : '暂无记录'
+    this.setData({ name, syncText, date: generatedAt.slice(0, 10),
       stats: [
         { label: '已投递', n: counts.applied }, { label: '已测评', n: counts.assessed },
         { label: '面试场次', n: counts.totals.reduce((a, b) => a + b, 0) }, { label: 'Offer', n: counts.offered }
@@ -49,24 +42,14 @@ S.page({
   leave() {
     wx.reLaunch({ url: '/pages/login/index' })
   },
-  async logout() {
-    if (this.data.syncing) return
-    this.setData({ syncing: true })
-    try {
-      if (S.account().pending) {
-        try { await S.flush() }
-        catch (_) {
-          const result = await dialog({ title: '还有记录未同步', content: '当前修改只暂存在本机。退出后需用同一微信重新登录处理，清理存储会丢失这些修改。建议先导出。', confirmText: '仍然退出' })
-          if (!result.confirm) return
-        }
-      }
-      S.logout()
-      this.leave()
-    } finally { this.setData({ syncing: false }) }
+  logout() {
+    if (this.data.syncing || S.account().busy) return toast('请稍候，云端正在处理')
+    S.logout()
+    this.leave()
   },
   async remove() {
     const { profileId, name } = S.state()
-    const result = await dialog({ title: this.data.wechat ? '删除云端记录并退出？' : '删除本机账户？',
+    const result = await dialog({ title: '删除云端记录并退出？',
       confirmText: '删除', confirmColor: '#b74336',
       content: '将永久删除「' + name + '」的投递、日程和自定义记录。建议先导出。其他账户及已导出的文件不受影响。' })
     if (!result.confirm) return
@@ -87,31 +70,23 @@ S.page({
       toast(changed ? '职位库已更新' : '已是最新版本')
     } catch (err) { warn(err) } finally { this.setData({ updating: false }) }
   },
-  async review(data, origin, profileId = S.state().profileId) {
-    checkProfile(profileId)
-    const { stats, missing } = S.inspect(data)
-    const summary = [stats.applied + ' 条投递', stats.assessed + ' 条测评', stats.offered + ' 个 Offer'].join('，')
-    const message = missing ? '另有 ' + missing + ' 条记录在当前职位库中未匹配，原进度会保留。' : ''
-    const existing = S.snapshot()
-    const hasData = existing.entries.length || existing.hided.length || Object.keys(existing.track).length
-    const change = hasData ? '会替换当前账户的全部进度，建议先导出备份。' : '将保存到当前账户。'
-    const answer = await dialog({ title: '导入' + origin + '？', confirmText: hasData ? '确认替换' : '导入',
-      content: summary + '。' + message + change + (this.data.wechat ? '确认后会同步到微信云端。' : '') })
-    if (!answer.confirm) return
-    checkProfile(profileId)
-    S.replace(data)
-    this.onShow()
-    toast('记录已导入')
+  async review(data, profileId) {
+    this.setData({ syncing: true })
+    try { await transfer({ data }, '网页记录', profileId) }
+    finally {
+      this.setData({ syncing: false })
+      if (S.account() && S.state().profileId === this.sessionId) this.refresh()
+    }
   },
   async importFile() {
     const { profileId } = S.state()
     if (typeof wx.chooseMessageFile !== 'function') return warn(Error('请使用支持选择聊天文件的手机微信版本'))
     const result = await dialog({ title: '从微信聊天选择备份', confirmText: '选文件',
-      content: '先把网页版备份中的 data.json 或小程序导出的 JSON 发给自己的文件传输助手。文件只在本机解析，请勿发到群聊。' })
+      content: '在网页账户菜单选择「迁移到微信」，把下载的 JSON 发给自己的文件传输助手。也可选择原 data.json。确认后合并到当前微信账户。' })
     if (!result.confirm) return
     wx.chooseMessageFile({ count: 1, type: 'file', extension: ['json'],
       success: async r => {
-        try { await this.review(B.parse(await readFile(r.tempFiles[0])), '文件备份', profileId) }
+        try { await this.review(B.parse(await readFile(r.tempFiles[0])), profileId) }
         catch (error) { warn(error) }
       },
       fail: e => { if (!/cancel/i.test(e.errMsg)) warn(Error('当前客户端无法选取文件，请在手机微信重试')) }
@@ -123,36 +98,31 @@ S.page({
     const result = await dialog({ title: '导出账户记录', confirmText: '继续',
       content: '文件含公司、投递进度、面试备注与相关网址。建议只发送给自己的文件传输助手。' })
     if (!result.confirm) return
-    const fileName = '秋招日报-' + M.dateKey() + '.json'
+    const fileName = '秋招日报-' + M.dateKey() + '-' + Date.now() + '.json'
     const filePath = wx.env.USER_DATA_PATH + '/' + fileName
     const fs = wx.getFileSystemManager()
     try {
       checkProfile(profileId)
+      await S.pull()
+      checkProfile(profileId)
+      this.refresh()
       fs.writeFileSync(filePath, B.serialize(S.snapshot()), 'utf8')
       wx.shareFileMessage({ filePath, fileName,
         fail: e => { if (!/cancel/i.test(e.errMsg)) warn(Error('发送未完成，请在手机微信重试')) },
         complete: () => { try { fs.unlinkSync(filePath) } catch (_) {} }
       })
-    } catch (error) { warn(error) }
+    } catch (error) {
+      try { fs.unlinkSync(filePath) } catch (_) {}
+      warn(error)
+    }
   },
   async sync() {
-    if (this.data.syncing || !this.data.wechat) return
+    if (this.data.syncing) return
     this.setData({ syncing: true })
     try {
-      const { profileId } = S.state()
-      const { conflict } = S.account()
-      if (conflict) {
-        const choice = await dialog({ title: '其他设备已更改记录', confirmText: '用云端版', cancelText: '保留本机',
-          content: '为防止覆盖，已暂停同步。建议先导出本机记录。选择云端版本后，本机未同步的修改将丢失。' })
-        if (!choice.confirm) return
-        checkProfile(profileId)
-      } else await S.flush()
-      checkProfile(profileId)
-      await S.pull(conflict)
-      toast('已同步')
-    } catch (err) { warn(err) } finally {
-      this.setData({ syncing: false })
-      if (S.account() && S.state().profileId === this.sessionId) this.refresh()
-    }
+      await S.pull()
+      this.refresh()
+      toast('已读取云端记录')
+    } catch (err) { warn(err) } finally { this.setData({ syncing: false }) }
   }
 })

@@ -1,19 +1,19 @@
 <view class="screen" wx:if="{{!error}}">
   <view class="row kinds" wx:if="{{kind !== 'entry' && !editing}}">
-    <button class="{{kind === 'test' ? 'selected' : ''}}" data-kind="test" bindtap="chooseKind">测评</button>
-    <button class="{{kind === 'interview' ? 'selected' : ''}}" data-kind="interview" bindtap="chooseKind">面试</button>
+    <button disabled="{{saving}}" class="{{kind === 'test' ? 'selected' : ''}}" data-kind="test" bindtap="chooseKind">测评</button>
+    <button disabled="{{saving}}" class="{{kind === 'interview' ? 'selected' : ''}}" data-kind="interview" bindtap="chooseKind">面试</button>
   </view>
   <view class="card form">
     <view class="between">
       <text class="heading">{{kind === 'entry' ? '自定义投递' : '关联公司'}}</text>
-      <button class="reset" wx:if="{{selected && !fixed}}" bindtap="clearSelection">重新选择</button>
+      <button disabled="{{saving}}" class="reset" wx:if="{{selected && !fixed}}" bindtap="clearSelection">重新选择</button>
     </view>
     <view wx:if="{{selected}}" class="selected-company">
       <view class="name">{{selected.name}}</view>
       <view class="muted">{{selected.brief}}</view>
     </view>
     <block wx:else>
-      <input class="field" maxlength="100" value="{{name}}" placeholder="公司名称" bindinput="search" />
+      <input disabled="{{saving}}" class="field" maxlength="100" value="{{name}}" placeholder="公司名称" bindinput="search" />
       <view wx:for="{{matches}}" wx:key="id" bindtap="select" data-index="{{index}}" data-id="{{item.id}}" class="choice">
         <view>{{item.name}}</view>
         <view class="muted">{{item.brief}}</view>
@@ -22,7 +22,7 @@
     </block>
     <block wx:if="{{kind === 'entry'}}">
       <view class="label">投递链接（选填）</view>
-      <input class="field" maxlength="2048" value="{{url}}" placeholder="https://…" data-field="url" bindinput="input" />
+      <input disabled="{{saving}}" class="field" maxlength="2048" value="{{url}}" placeholder="https://…" data-field="url" bindinput="input" />
       <view class="muted hint">保存后将加入「我的投递」，并标记为已投递。</view>
     </block>
   </view>
@@ -30,13 +30,13 @@
   <view class="card form" wx:if="{{kind === 'test'}}">
     <view class="between">
       <text class="heading">测评安排</text>
-      <button class="reset" wx:if="{{deadline}}" bindtap="clearDate">清除日期</button>
+      <button disabled="{{saving}}" class="reset" wx:if="{{deadline}}" bindtap="clearDate">清除日期</button>
     </view>
-    <picker mode="date" value="{{deadline || today}}" data-field="deadline" bindchange="input">
+    <picker disabled="{{saving}}" mode="date" value="{{deadline || today}}" data-field="deadline" bindchange="input">
       <view class="field pick between"><text>{{deadline || '选择截止日期'}}</text><text>›</text></view>
     </picker>
     <view class="label">测评链接</view>
-    <textarea class="field links" maxlength="10244" value="{{links}}" data-field="links" bindinput="input"
+    <textarea disabled="{{saving}}" class="field links" maxlength="10244" value="{{links}}" data-field="links" bindinput="input"
       placeholder="每行粘贴一条链接，最多 5 条" />
     <view class="muted hint">截止日期和测评链接至少填写一项。</view>
   </view>
@@ -44,24 +44,24 @@
   <view class="card form" wx:if="{{kind === 'interview'}}">
     <view class="between">
       <text class="heading">面试安排</text>
-      <button class="reset" wx:if="{{date || time}}" bindtap="clearDate">清除时间</button>
+      <button disabled="{{saving}}" class="reset" wx:if="{{date || time}}" bindtap="clearDate">清除时间</button>
     </view>
-    <picker mode="selector" range="{{stages}}" value="{{stage - 1}}" disabled="{{editing}}" bindchange="pickStage">
+    <picker mode="selector" range="{{stages}}" value="{{stage - 1}}" disabled="{{editing || saving}}" bindchange="pickStage">
       <view class="field pick between"><text>{{stages[stage - 1]}}</text><text wx:if="{{!editing}}">›</text></view>
     </picker>
     <view class="between datetime">
-      <picker mode="date" value="{{date || today}}" data-field="date" bindchange="input">
+      <picker disabled="{{saving}}" mode="date" value="{{date || today}}" data-field="date" bindchange="input">
         <view class="field pick between"><text>{{date || '选择日期'}}</text><text>›</text></view>
       </picker>
-      <picker mode="time" value="{{time || '09:00'}}" data-field="time" bindchange="input">
+      <picker disabled="{{saving}}" mode="time" value="{{time || '09:00'}}" data-field="time" bindchange="input">
         <view class="field pick between"><text>{{time || '选择时间'}}</text><text>›</text></view>
       </picker>
     </view>
     <view class="label">面试链接（选填）</view>
-    <input class="field" maxlength="2048" value="{{link}}" placeholder="https://…" data-field="link" bindinput="input" />
+    <input disabled="{{saving}}" class="field" maxlength="2048" value="{{link}}" placeholder="https://…" data-field="link" bindinput="input" />
     <view class="label">备注（选填）</view>
-    <textarea class="field notes" maxlength="200" value="{{note}}" placeholder="面试地点、会议号或准备事项" data-field="note" bindinput="input" />
+    <textarea disabled="{{saving}}" class="field notes" maxlength="200" value="{{note}}" placeholder="面试地点、会议号或准备事项" data-field="note" bindinput="input" />
   </view>
-  <button class="primary save" bindtap="save" loading="{{saving}}" disabled="{{saving}}">{{editing ? '保存修改' : kind === 'entry' ? '保存投递' : '添加日程'}}</button>
+  <button class="primary save" bindtap="save" loading="{{saving}}" disabled="{{saving}}">{{saving ? '正在保存到云端' : editing ? '保存修改' : kind === 'entry' ? '保存投递' : '添加日程'}}</button>
 </view>
 <view wx:else class="empty">{{error}}</view>
