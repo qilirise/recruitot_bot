@@ -47,7 +47,7 @@ async function privateAction(db, id, event) {
   const snapshot = upload ? encode(event.data) : null
   if (upload && !snapshot) return failure('备份格式有误或超过 384 KiB，请改用本地导出')
 
-  // 删除时用 set 替换整份文档，不保留任何记录。递增版本阻止旧设备重新覆盖。
+  // 删除时移除快照，递增版本阻止旧设备重新覆盖。
   const outcome = await db.runTransaction(async transaction => {
     const doc = ref(transaction)
     const current = status((await doc.get()).data)
@@ -55,7 +55,7 @@ async function privateAction(db, id, event) {
     // 即使当前云端为空，删除操作也会让其他设备离线排队的旧写入失效。
     const next = { revision: revision + 1, updatedAt: new Date().toISOString(), exists: upload }
     if (upload) next.snapshot = snapshot
-    await doc.set({ data: next })
+    await doc.set({ data: next }, revision)
     return status(next)
   })
   return outcome.result || outcome

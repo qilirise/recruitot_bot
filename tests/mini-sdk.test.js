@@ -13,7 +13,17 @@ function runtime(env = {}) {
     collection(name) {
       assert.equal(name, 'recruit_private')
       return {
-        where({ _id: { $in: ids } }) {
+        where({ _id, revision }) {
+          if (revision !== undefined) return { async update({ data }) {
+            assert.equal(transaction, true)
+            const old = records.get(_id)
+            if (old?.revision !== revision) return { stats: { updated: 0 } }
+            const next = { ...old, ...data }
+            if (next.snapshot === remove) delete next.snapshot
+            records.set(_id, next)
+            return { stats: { updated: 1 } }
+          } }
+          const { $in: ids } = _id
           assert.equal(ids.length, 1)
           const [id] = ids
           return {
@@ -40,13 +50,14 @@ function runtime(env = {}) {
       }
     }
   })
+  const remove = Symbol('remove')
   const cloud = {
     DYNAMIC_CURRENT_ENV: Symbol('test'),
     init(config) { assert.equal(config.env, env.TCB_ENV || this.DYNAMIC_CURRENT_ENV) },
     getWXContext: () => state.context,
     database: () => ({
       ...scope(false),
-      command: { in: ids => ({ $in: ids }) },
+      command: { in: ids => ({ $in: ids }), remove: () => remove },
       runTransaction: callback => callback(scope(true))
     })
   }
@@ -69,6 +80,19 @@ test('PG 文档集合首次并发创建只接受一份，过期版本不能回�
   assert.equal(current.data.hided[0], results[0].ok ? 'a' : 'b')
   assert.equal((await main({ action: 'remove', accountId, revision: 1 })).revision, 2)
   assert.equal(records.get(accountId).snapshot, undefined)
+})
+
+test('两个事务都读取到旧版本时只有一个能提交，另一个不能覆盖已保存内容', async () => {
+  const { main } = runtime()
+  const { accountId } = await main({ action: 'login' })
+  const save = (revision, id) => main({ action: 'put', accountId, revision, data: { track: {}, entries: [], hided: [id] } })
+  assert.equal((await save(0, 'start')).ok, true)
+  const ids = ['a', 'b']
+  const results = await Promise.all(ids.map(id => save(1, id)))
+  assert.equal(results.filter(x => x.ok).length, 1)
+  const current = await main({ action: 'login' })
+  assert.equal(current.revision, 2)
+  assert.equal(current.data.hided[0], ids[results.findIndex(x => x.ok)])
 })
 
 test('实例复用时重新获取微信身份，集合访问失败不能识别为空账户', async () => {

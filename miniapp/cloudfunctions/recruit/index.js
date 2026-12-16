@@ -18,9 +18,17 @@ function document(collection, id) {
       missing = data.length === 0
       return { data: missing ? null : data[0] }
     },
-    set(options) {
+    async set(options, expectedRevision) {
       // 两个设备同时首次保存时，由唯一 _id 阻止后提交的事务覆盖前者。
       if (missing) return collection.add({ data: { ...options.data, _id: id } })
+      if (expectedRevision !== undefined) {
+        // PG 默认隔离级别允许两个事务读到同一版本。必须在写入语句中再次核对版本。
+        const data = { ...options.data }
+        if (!data.exists) data.snapshot = db.command.remove()
+        const { stats } = await collection.where({ _id: id, revision: expectedRevision }).update({ data })
+        if (stats.updated !== 1) throw Error('Revision conflict')
+        return
+      }
       return collection.doc(id).set(options)
     }
   }

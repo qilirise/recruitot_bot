@@ -203,6 +203,9 @@ test('畸形公开源、执行语句、过旧版本均不能覆盖原分片，�
     const calls = requests
     assert.equal((await service({ action: 'feed' }, user)).ok, false)
     assert.equal(requests, calls)
+    const cached = await service({ action: 'feed', version: '', allowCached: true }, user)
+    assert.equal(cached.chunk, first.chunk)
+    assert.equal((await service({ action: 'feed', version: first.version, allowCached: true }, user)).ok, false)
     const part = await service({ action: 'feed', version: first.version, index: 0 }, user)
     assert.equal(part.chunk, first.chunk)
   }

@@ -62,7 +62,7 @@ function load() {
 }
 
 async function fetch(version) {
-  const first = await request('feed', { version })
+  const first = await request('feed', { version, allowCached: true })
   if (first.unchanged) return null
   const { parts, version: next } = first
   if (!next || !Number.isInteger(parts) || parts < 1 || parts > 16) throw Error('职位库分片异常')

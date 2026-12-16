@@ -2,7 +2,7 @@
 
 const https = require('https')
 const { createHash, randomBytes } = require('crypto')
-const { gzipSync } = require('zlib')
+const { gzipSync, gunzipSync } = require('zlib')
 const { TextDecoder } = require('util')
 const project = require('./public')
 
@@ -18,25 +18,33 @@ const MAX_PARTS = 16
 const ref = (db, key) => db.collection('recruit_feed').doc(key)
 const invalid = () => { throw Error('Invalid feed') }
 
+const MAX_SOURCE = 8 * 1024 * 1024
+
 function download(file) {
   return new Promise((resolve, reject) => {
-    const req = https.get(ROOT + file, { headers: { 'Accept-Encoding': 'identity' } }, res => {
-      if (res.statusCode !== 200) {
-        res.destroy()
-        reject(Error('Source unavailable'))
-        return
+    const req = https.get(ROOT + file, { headers: { 'Accept-Encoding': 'gzip' } }, res => {
+      res.on('error', reject)
+      const encoding = (res.headers['content-encoding'] || 'identity').trim().toLowerCase()
+      if (res.statusCode !== 200 || !['gzip', 'identity'].includes(encoding)) {
+        return res.destroy(Error('Source unavailable'))
       }
       const chunks = []
       let size = 0
-      res.on('error', reject)
       res.on('data', bytes => {
         size += bytes.length
-        if (size > 8 * 1024 * 1024) res.destroy(Error('Source too large'))
+        if (size > MAX_SOURCE) res.destroy(Error('Source too large'))
         else chunks.push(bytes)
       })
-      res.on('end', () => resolve(Buffer.concat(chunks)))
+      res.on('end', () => {
+        try {
+          // 传输体与解压结果分别限长，避免异常压缩包耗尽云函数内存。
+          const body = Buffer.concat(chunks)
+          resolve(encoding === 'gzip' ? gunzipSync(body, { maxOutputLength: MAX_SOURCE }) : body)
+        } catch (err) { reject(err) }
+      })
     })
-    const timeout = setTimeout(() => req.destroy(Error('Timeout')), 10000)
+    // 体验环境单次执行 3 秒，预留解析与写入缓存的时间。计时覆盖连接和响应体。
+    const timeout = setTimeout(() => req.destroy(Error('Timeout')), 1900)
     req.on('close', () => clearTimeout(timeout))
     req.on('error', reject)
   })
@@ -75,11 +83,26 @@ async function build(fetchFile = download) {
   const json = JSON.stringify(project(result))
   if (Buffer.byteLength(json) > 16000000) invalid()
   const version = createHash('sha256').update(json).digest('hex')
-  const encoded = gzipSync(json).toString('base64')
-  if (encoded.length > CHUNK * MAX_PARTS) invalid()
+  return split(stamp, version, gzipSync(json).toString('base64'))
+}
+
+function split(stamp, version, encoded) {
+  if (!encoded || encoded.length > CHUNK * MAX_PARTS) invalid()
   const chunks = []
   for (let i = 0; i < encoded.length; i += CHUNK) chunks.push(encoded.slice(i, i + CHUNK))
   return { stamp, version, chunks }
+}
+
+// 可选的部署快照只在新环境或比云缓存更新时使用。之后仍按需向公开源检查更新。
+function bundled(stamp) {
+  let seed
+  try { seed = require('./seed.json') } catch (err) {
+    if (err.code === 'MODULE_NOT_FOUND') return null
+    throw err
+  }
+  if (stamp.length && !stamp.some((v, i) => v < seed.stamp[i])) return null
+  if (stamp.some((v, i) => v > seed.stamp[i])) return null
+  return split(seed.stamp, seed.version, seed.packed)
 }
 
 // 同一时间只有一个实例下载。网络请求在事务外执行，失败后原有分片仍完整，1 分钟后允许再试。
@@ -92,12 +115,13 @@ async function refresh(db, fetchFile) {
     if (current.retryAt > Date.now()) invalid()
     const { version = '', stamp = [], parts = 0 } = current
     await doc.set({ data: { version, stamp, parts, ticket, retryAt: Date.now() + 60000 } })
-    return { ticket }
+    return { ticket, stamp }
   })
   const { manifest } = lock.result || lock
   if (manifest) return manifest
 
-  const { stamp, version, chunks } = await build(fetchFile)
+  const seed = !fetchFile && bundled((lock.result || lock).stamp)
+  const { stamp, version, chunks } = seed || await build(fetchFile)
   const next = { stamp, version, parts: chunks.length, checkedAt: Date.now() }
   await db.runTransaction(async tx => {
     const doc = ref(tx, 'manifest')
@@ -119,8 +143,13 @@ async function readFeed(db, event, fetchFile) {
   if (!Number.isInteger(index) || index < 0 || index >= MAX_PARTS) invalid()
   let meta = (await ref(db, 'manifest').get()).data
   if (event.index === undefined && (!meta || !(meta.checkedAt + HALF_HOUR > Date.now()))) {
-    if (meta?.retryAt > Date.now()) invalid()
-    meta = await refresh(db, fetchFile)
+    try {
+      if (meta?.retryAt > Date.now()) invalid()
+      meta = await refresh(db, fetchFile)
+    } catch (err) {
+      // 新设备仍可下载上一次成功的完整版本。已有此版本时不能把失败报告为“已是最新”。
+      if (!event.allowCached || !meta?.version || event.version === meta.version) throw err
+    }
   }
   if (!meta?.version || index >= meta.parts) invalid()
   const { version, parts } = meta
