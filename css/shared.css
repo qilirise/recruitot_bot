@@ -215,6 +215,8 @@ a.visit::after {
   #pager button { min-width: 26px; padding-inline: 3px; }
 }
 @container (max-width: 316px) {
+  .panel-title { flex-wrap: wrap; }
+  #manualRefresh { gap: 4px; margin-left: auto; }
   .filters { gap: 6px; }
   .select { grid-row: auto; grid-column: span 2; }
   .select select { padding-inline: 10px 20px; }

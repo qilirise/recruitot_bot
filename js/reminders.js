@@ -101,8 +101,7 @@ function createReminders(store) {
   function eventCard(event, index, today, tomorrow) {
     const { id, name, it, no, total, stage, label, item, job, time } = event;
     const day = time.slice(0, 10);
-    const dateLabel = day === today ? '今天' : day === tomorrow ? '明天'
-      : day.slice(0, 4) === today.slice(0, 4) ? day.slice(5).replace('-', ' 月 ') + ' 日' : day;
+    const dateLabel = day === today ? '今天' : day === tomorrow ? '明天' : day;
     const when = !day ? '未设截止日期' : dateLabel + (it ? '截止' : ' ' + time.slice(11));
     const overdue = day && day < today;
     const kind = it ? (total > 1 ? `第 ${no} 次测评` : '测评') : label;

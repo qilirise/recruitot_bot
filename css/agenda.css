@@ -103,3 +103,8 @@
   #agenda .agenda-empty svg { width: 36px; height: 27px; }
   #agenda a, #agenda button { min-height: 40px; }
 }
+@media (max-width: 374px) {
+  .schedule:has([aria-expanded=false]) #agenda article:first-of-type { flex-wrap: wrap; gap: 4px; }
+  .schedule:has([aria-expanded=false]) #agenda .agenda-time { margin-left: auto; }
+  .schedule:has([aria-expanded=false]) #agenda h3 { order: 2; width: 100%; }
+}

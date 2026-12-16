@@ -47,6 +47,8 @@ async function run() {
     await page.clock.install({ time: new Date(day + 'T12:00:00') });
     await page.goto('/');
     await page.waitForURL('**/login.html');
+    const cohort = String(Number(day.slice(0, 4)) + 1).slice(-2) + ' 届';
+    assert.equal(await page.textContent('.brand [data-cohort]'), cohort);
     await page.click('#tabReg');
     await page.fill('#regName', '离线测试');
     await page.fill('#regPwd', 'pass1234');
@@ -57,6 +59,8 @@ async function run() {
     assert.equal(await page.getAttribute('#regPwd', 'type'), 'password');
     await page.click('#formReg button[type=submit]');
     await page.waitForSelector('#tableBody tr[data-rid]');
+    assert.deepEqual(await page.locator('[data-cohort]').allTextContents(), [cohort, cohort]);
+    assert.equal(await page.textContent('#dataTime'), '更新于 ' + data.generatedAt.slice(0, 16));
     const read = name => page.evaluate(name => JSON.parse(localStorage.getItem(Auth.userKey(Auth.dataKeys[name]))), name);
     assert.equal(await read('track'), null);
     assert.equal(await page.locator('#tableBody tr[data-rid]').count(), 12);

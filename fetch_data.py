@@ -115,7 +115,9 @@ def first_link(value):
 
 def daily_report(data, today):
     records = data['tabs'][0]['records']
-    start = (date.fromisoformat(today) - timedelta(days=6)).isoformat()
+    report_date = date.fromisoformat(today)
+    cohort = (report_date.year + 1) % 100
+    start = (report_date - timedelta(days=6)).isoformat()
     by_date = {}
     for row in records:
         values = row['v']
@@ -127,8 +129,8 @@ def daily_report(data, today):
 
     new = by_date.get(today, [])
     lines = [
-        f'# 🚀 27届秋招日报 · {today}', '',
-        f'> 数据来源：27届秋招信息汇总（腾讯文档）· 数据更新时间 {data["generatedAt"]} · 共 {len(records)} 家公司', '',
+        f'# 🚀 {cohort:02d}届秋招日报 · {today}', '',
+        f'> 数据来源：{data.get("docTitle", "秋招信息汇总")}（腾讯文档）· 数据更新时间 {data["generatedAt"]} · 共 {len(records)} 家公司', '',
         f'## 🆕 今日新开（{len(new)} 家）', '',
     ]
     if not new:

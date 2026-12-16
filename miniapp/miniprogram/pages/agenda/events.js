@@ -18,8 +18,7 @@ function webUrl(raw) {
 function appointment(id, name, item, label, stage, today, tomorrow) {
   const when = stage ? M.formatTime(item.time) : (item.deadline || '')
   const date = when.slice(0, 10)
-  const day = date === today ? '今天' : date === tomorrow ? '明天'
-    : date.slice(0, 4) === today.slice(0, 4) ? date.slice(5).replace('-', ' 月 ') + ' 日' : date
+  const day = date === today ? '今天' : date === tomorrow ? '明天' : date
   const key = stage ? 'i' + stage : 'a' + item.id
   const urls = stage ? [item.link] : (item.links || [])
   return {

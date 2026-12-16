@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const vm = require('node:vm')
 const model = require('../miniapp/miniprogram/lib/model')
 const listPage = require('../miniapp/miniprogram/lib/list')
 
@@ -48,6 +49,42 @@ function mockStore() {
     takeFilter() { const current = filter; filter = ''; return current },
   }
 }
+
+test('日期保留年份，跨年重新展示首页时届别自动变为下一届，职位时间仍取自原数据', t => {
+  const before = new Date(2026, 11, 31, 23, 59, 59)
+  t.mock.timers.enable({ apis: ['Date'], now: before.getTime() })
+  const store = mockStore()
+  store.state().generatedAt = '2026-12-30T12:34:56'
+  const home = page(listPage(store, false))
+  assert.equal(home.data.stamp, '2026 年 12 月 31 日 · 星期四')
+  assert.equal(home.data.cohort, '27')
+  t.mock.timers.tick(1000)
+  home.onShow()
+  assert.equal(home.data.stamp, '2027 年 1 月 1 日 · 星期五')
+  assert.equal(home.data.cohort, '28')
+  assert.equal(home.data.updated, '2026-12-30 12:34')
+  assert.match(fs.readFileSync(path.join(__dirname, '../miniapp/miniprogram/pages/home/index.wxml'), 'utf8'), /{{cohort}} 届秋招/)
+})
+
+test('游客一直停在首页时，跨年自动刷新，切入后台清除计时器', t => {
+  const before = new Date(2026, 11, 31, 23, 59, 59)
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: before.getTime() })
+  const home = page(listPage(mockStore(), false))
+  home.route = 'pages/home/index'
+  const store = { account: () => ({ kind: 'guest' }), cloudEnabled: () => false }
+  let app
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../miniapp/miniprogram/app.js'), 'utf8'), {
+    App(spec) { app = spec }, require: () => store, Date, setTimeout, clearTimeout, clearInterval,
+    getCurrentPages: () => [home],
+  })
+  app.onShow()
+  t.mock.timers.tick(1000)
+  assert.equal(home.data.cohort, '28')
+  assert.equal(home.data.stamp, '2027 年 1 月 1 日 · 星期五')
+  app.onHide()
+  t.mock.timers.tick(86400000)
+  assert.equal(home.data.stamp, '2027 年 1 月 1 日 · 星期五')
+})
 
 test('机会页只传当前页，搜索默认全库，近期仅日报，支持翻页和恢复', async () => {
   global.wx = { pageScrollTo() {}, showToast() {} }

@@ -6,7 +6,7 @@
       <view class="plane"><view class="wing"></view><view class="fold"></view><view class="tail"></view></view>
     </view>
     <view class="stamp">{{stamp}}</view>
-    <view class="headline">27 届秋招</view>
+    <view class="headline">{{cohort}} 届秋招</view>
     <view class="row news">
       <button bindtap="recent" data-scope="2">今日新开 <text>{{today}}</text></button>
       <view class="separator"></view>

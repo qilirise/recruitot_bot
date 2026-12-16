@@ -1,5 +1,6 @@
 // 发现与投递共用同一套筛选和卡片。全库索引和筛选结果留在逻辑层。
 const M = require('./model')
+const calendar = require('./calendar')
 const size = 12
 const scopes = ['招聘日报', '全库', '今日新开', '近 7 天', '近 30 天']
 const dates = ['all', 'all', 'today', '7d', '30d']
@@ -51,8 +52,8 @@ function overview(state, tracked) {
   const recent = M.filterRows(catalog.daily, track, { date: '7d' }, today).filter(r => !hidden.has(r.id))
   return {
     metrics, today: recent.filter(r => r.v.更新日期 === today).length, week: recent.length,
-    stamp: (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日  ·  星期' + '日一二三四五六'[now.getDay()],
-    updated: String(state.generatedAt || '').slice(5, 16).replace('T', ' '),
+    ...calendar(now),
+    updated: String(state.generatedAt || '').slice(0, 16).replace('T', ' '),
   }
 }
 

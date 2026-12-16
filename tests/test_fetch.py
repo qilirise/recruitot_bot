@@ -116,6 +116,14 @@ class FetchTests(unittest.TestCase):
         self.assertNotIn('### 2026-01-01', report)
         self.assertNotIn('### 2026-01-09', report)
 
+    def test_report_cohort_follows_report_date_without_relabeling_the_source(self):
+        data = {'generatedAt': '2026-12-31 22:30:00', 'docTitle': '27届秋招信息汇总', 'tabs': [{'records': []}]}
+        for today, label in [('2026-12-31', '27'), ('2027-01-01', '28'), ('2099-01-01', '00')]:
+            with self.subTest(today=today):
+                report = fetch_data.daily_report(data, today)
+                self.assertTrue(report.startswith(f'# 🚀 {label}届秋招日报 · {today}'))
+                self.assertIn('数据来源：27届秋招信息汇总', report)
+
     def test_unchanged_feed_rolls_daily_report_only_at_midnight(self):
         tab = {'records': [{'v': {'公司名称': '示例', '更新日期': '2026-02-01'}}]}
         self.start(patch('fetch_data.process_tab', return_value=tab))

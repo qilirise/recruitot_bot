@@ -3,7 +3,7 @@ function createShell(user, tracked) {
   const { el, esc, icon, toast } = UI;
   const board = tracked ? 'index.html' : '';
   document.querySelector('.topbar').innerHTML = `<div class="wrap">
-    <a class="brand" href="${board}#board"><img src="assets/mark.svg" alt="">秋招日报<span>27 届</span></a>
+    <a class="brand" href="${board}#board"><img src="assets/mark.svg" alt="">秋招日报<span data-cohort></span></a>
     <nav aria-label="主导航">
       <a id="navHome" href="${board}#board">${icon('grid')}招聘看板</a>
       <a id="navTracked" href="tracked.html">${icon('case')}我的投递</a>

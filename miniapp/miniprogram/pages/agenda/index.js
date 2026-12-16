@@ -1,5 +1,6 @@
 const store = require('../../lib/store')
 const M = require('../../lib/model')
+const calendar = require('../../lib/calendar')
 const { toast, eventsFor, chronological, eventUrl, actions } = require('./events')
 
 const pageSize = 15
@@ -23,8 +24,9 @@ store.page({
     try {
       const { track, catalog, profileId } = store.state()
       this.profileId = profileId
-      const today = M.dateKey()
-      const tomorrow = M.dateKey(new Date(), 1)
+      const now = new Date()
+      const today = M.dateKey(now)
+      const tomorrow = M.dateKey(now, 1)
       const events = []
       for (const id of Object.keys(track)) {
         const row = catalog.byId.get(id)
@@ -36,7 +38,7 @@ store.page({
       this.history = events.filter(it => it.done).reverse()
       const tests = this.pending.filter(it => !it.stage).length
       this.setData({
-        date: Number(today.slice(5, 7)) + ' 月 ' + Number(today.slice(8)) + ' 日 · 星期' + '日一二三四五六'[new Date().getDay()],
+        date: calendar(now).stamp,
         total: this.pending.length, todayCount: this.pending.filter(it => it.today).length,
         tests, interviews: this.pending.length - tests, history: this.history.length
       })
