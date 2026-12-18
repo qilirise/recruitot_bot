@@ -1,0 +1,95 @@
+html:has(dialog[open]) { overflow: hidden; }
+dialog {
+  width: min(462px, 94vw);
+  max-width: 100%;
+  max-height: 92dvh;
+  background: white;
+  color: var(--ink);
+  border: 0;
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 22px 90px #0a322532;
+  overscroll-behavior: contain;
+}
+dialog::backdrop { background: #0b292566; }
+.dialog-title, .btns, .strip-row, .track-line, .itv-row, .itv-time, .assess-box, .detail-links, .hide-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dialog-title { justify-content: space-between; margin-bottom: 22px; }
+.dialog-title button, .strip-row button { width: 32px; height: 32px; border-radius: 8px; color: var(--muted); }
+.dialog-title button:hover, .strip-row button:hover { background: var(--tint); color: var(--brand); }
+.fields, .strip-wrap, #detail fieldset { display: grid; gap: 14px; min-width: 0; }
+.fields label, .itv-edit label { display: grid; gap: 6px; font-weight: 600; }
+.fields input, .fields select, #detail input, #detail select { width: 100%; padding-inline: 10px; font-weight: 400; }
+.fields :is(input:read-only, select:disabled) { color: var(--muted); background: var(--bg); }
+.strip-wrap { margin-top: 6px; gap: 8px; }
+.strip-row { gap: 5px; }
+.strip-row button { font-size: 20px; flex: none; border: 1px solid var(--border); }
+.strip-row:only-child .strip-del { display: none; }
+.btns { margin-top: 24px; justify-content: flex-end; flex-wrap: wrap; }
+#cloudModal .fields { color: var(--muted); font-size: 13px; }
+#cloudStatus { background: var(--tint); color: var(--deep); padding: 12px; border-radius: 8px; }
+#cloudUnbind { margin-right: auto; }
+#detail {
+  width: min(536px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+#detail .dialog-title { position: sticky; top: 0; padding: 18px 26px; border-bottom: 1px solid var(--border); background: white; }
+#detailBody { padding: 0 26px 32px; }
+#detail dl { display: grid; grid-template-columns: 64px 1fr; gap: 10px 16px; margin-block: 22px; }
+#detail dt { color: var(--muted); }
+#detail dd { margin: 0; white-space: pre-line; }
+.detail-links, .assess-box, .itv-time { flex-wrap: wrap; }
+#detail h3 { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 20px; font-size: 17px; }
+.track-line { margin-top: 16px; }
+.track-line > span { width: 55px; flex: none; color: var(--muted); }
+#detail .offer-btn { width: auto; font-size: 13px; height: 35px; }
+.edit-link, .itv-time button { font-size: 13px; color: var(--brand); }
+.itv-row { gap: 6px; flex-wrap: wrap; }
+.itv-chip { padding-inline: 10px; }
+.assess-box, .itv-time { padding: 10px 12px; margin-top: 10px; background: var(--bg); font-size: 13px; border-radius: 10px; }
+.itv-time p { width: 100%; }
+.itv-time button { margin-left: auto; }
+.assess-edit, .itv-edit { display: none; }
+.assess-edit.show, .itv-edit.show { display: grid; gap: 10px; padding: 16px; margin-top: 14px; background: var(--bg); border-radius: 12px; scroll-margin-top: 78px; }
+#detail fieldset { padding: 0; border: 0; gap: 8px; }
+#detail .btns { margin-top: 2px; }
+#detail .btns button { font-size: 13px; border-radius: 7px; padding: 6px 12px; }
+.save { background: var(--brand); color: white; }
+.clear { color: var(--red); }
+.hide-row { margin-top: 28px; color: var(--muted); gap: 6px; font-size: 13px; }
+#toast {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  overflow-wrap: anywhere;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  padding: 11px 20px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: white;
+  opacity: 0;
+  transition: opacity .2s;
+  pointer-events: none;
+}
+#toast.show { opacity: 1; }
+@media (max-width: 540px) {
+  dialog { padding: 18px; }
+  #detail .dialog-title { padding: 14px 18px; }
+  #detailBody { padding: 0 18px 26px; }
+  #detail dl { gap: 9px 8px; }
+  .track-line > span { width: 40px; }
+  .itv-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1; }
+  .btns > :is(.primary, .secondary) { padding-inline: 10px; }
+  .fields input, .fields select, #detail input { font-size: 16px; }
+}

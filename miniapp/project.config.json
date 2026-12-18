@@ -1,0 +1,14 @@
+{
+  "description": "秋招日报 · 微信小程序",
+  "projectname": "recruitot",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "cloudfunctionRoot": "cloudfunctions/",
+  "appid": "touristappid",
+  "libVersion": "3.18.2",
+  "setting": {
+    "urlCheck": true, "es6": true, "enhance": true,
+    "postcss": true, "minified": true, "minifyWXML": true,
+    "minifyWXSS": true, "uploadWithSourceMap": false
+  }
+}

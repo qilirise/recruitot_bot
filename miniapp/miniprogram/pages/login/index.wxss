@@ -1,0 +1,23 @@
+page{background:#fff}
+.cover{height:454rpx;position:relative;padding:34rpx 56rpx;color:#103f35;background:#e7f5ef}
+.illustration{position:absolute;top:0;left:0;width:100%;height:100%}
+.brand,.slogan{position:relative}
+.brand{font-size:62rpx;line-height:1.35;font-weight:750;letter-spacing:3rpx}
+.slogan{font-size:25rpx;letter-spacing:1rpx;color:#42695d;margin-top:10rpx}
+.panel{margin-top:-42rpx;position:relative;border-radius:44rpx 44rpx 0 0;background:#fff;padding:52rpx 52rpx calc(46rpx + env(safe-area-inset-bottom))}
+.heading{margin-bottom:42rpx}
+.welcome{font-size:44rpx;line-height:1.4;font-weight:700;color:#112f28}
+.toggle{font-size:26rpx;display:flex;align-items:center;line-height:56rpx;color:#096b55}
+.chevron{font-size:36rpx;margin-left:10rpx}
+.intro{font-size:29rpx;color:#4f7066;line-height:1.8}
+.notice{margin:34rpx 0 38rpx;padding:20rpx 18rpx;background:#f4f8f6;color:#47675e;border-radius:20rpx;font-size:23rpx}
+.shield{flex-shrink:0;width:36rpx;height:36rpx;margin-right:14rpx}
+.error{color:#ae4337;font-size:25rpx;margin:8rpx 0 16rpx}
+.submit{width:100%;min-height:102rpx;border-radius:24rpx;font-size:31rpx;margin-top:22rpx;letter-spacing:2rpx}
+.primary.submit{background:#076b53;box-shadow:0 12rpx 26rpx rgba(9,107,85,.14)}
+.consent{flex:1}
+.notice navigator{flex-shrink:0;color:#096b55;line-height:52rpx;margin-left:8rpx;font-weight:550}
+@media (min-height:700px) {
+  .panel{padding-top:72rpx}
+  .heading{margin-bottom:52rpx}
+}

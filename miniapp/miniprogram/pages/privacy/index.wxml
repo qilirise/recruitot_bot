@@ -1,0 +1,18 @@
+<view class="screen">
+  <view class="title">你的求职记录</view>
+  <view class="card info">
+    <view class="headline">微信登录</view>
+    <view>微信登录后，云函数用微信提供的用户标识识别你的账户，读写当前微信在本小程序中的求职记录。换机时请使用同一微信。仅浏览公开职位无需登录，游客无法保存个人记录。</view>
+    <view class="headline">保存与使用</view>
+    <view>投递状态、自定义公司、隐藏项、测评链接、面试时间及备注通过云函数保存到微信云开发数据库。云端管理员可访问这些数据，请勿填写密码、验证码或证件号码。当前会话仅在内存中展示已确认的记录，退出时清除。离线时无法保存修改。</view>
+    <view class="headline">旧账户和网页记录</view>
+    <view>只有主动迁移时才读取选择的旧设备记录或 JSON 文件。旧密码仅在本机解密，不上传。确认后合并到当前微信账户，发生冲突时停止。核对云端成功后可选择移除旧副本，原网页、其他设备和备份文件不受影响。</view>
+    <view class="headline">导出与删除</view>
+    <view>导出会临时生成未加密的 JSON 文件，分享完成后尝试清理。文件包含求职信息，只应发送给可信接收方。在「我的」可删除云端求职记录并退出，云端保留账户标识、版本及删除时间，以阻止旧设备回写。已分享的文件和未移除的旧版本地副本需另行清理。</view>
+    <view class="headline">公开职位</view>
+    <view>设备可以缓存公开职位库。刷新职位不会上传个人进度。点击复制时会把对应的链接或内推码写入剪贴板。</view>
+    <view class="headline">关于信息来源</view>
+    <view>招聘信息来自秋招汇总表与内推表，薪资和工作体验来自 OfferShow 的用户分享，仅供参考。复制地址后请在浏览器核对招聘主体、网址与截止日期。岗位投递需在招聘方平台完成。</view>
+  </view>
+  <button wx:if="{{contract}}" class="secondary policy" bindtap="openPolicy">查看微信平台隐私保护指引</button>
+</view>
