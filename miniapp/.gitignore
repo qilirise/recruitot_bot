@@ -1,0 +1,9 @@
+project.private.config.json
+node_modules/
+*.log
+*.key
+*.pem
+*.zip
+*.bak
+*.private.js
+cloudfunctions/*/sdk-inspect/

@@ -1,0 +1,12 @@
+{
+  "name": "recruit",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "dependencies": {
+    "wx-server-sdk": "5.0.1-beta.2"
+  }
+}

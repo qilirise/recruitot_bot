@@ -1,0 +1,56 @@
+body {
+  min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 3vw;
+  background: radial-gradient(ellipse at 6% 10%, #e2efe7, transparent 56%), #f5f7f2;
+}
+.auth {
+  max-width: 1090px; width: 100%; display: grid; grid-template-columns: 51% 49%;
+  min-height: clamp(625px, 72vh, 725px); border-radius: 26px; background: white;
+  overflow: hidden; box-shadow: 0 25px 90px -25px #18443532, 0 0 1px 1px #29452f09;
+}
+.cover {
+  display: flex; flex-direction: column; position: relative; isolation: isolate; overflow: hidden;
+  padding: clamp(32px, 4vw, 62px); background: linear-gradient(165deg, #e9f5e9 5%, #b9e3de 54%);
+}
+.cover::after {
+  content: ""; position: absolute; z-index: -1; inset: 35% 0 0;
+  background: url(../assets/hills.svg) 92% bottom/255% 100% no-repeat;
+  mask-image: linear-gradient(transparent, #000 22%);
+}
+.cover .brand span { background: #ffffff70; }
+.intro { margin-top: clamp(48px, 8vh, 88px); }
+h1 { font-size: clamp(25px, 2.55vw, 38px); letter-spacing: .01em; color: #104539; }
+.intro p { margin-top: 10px; color: #3e6a5e; line-height: 1.9; }
+.flight { position: absolute; top: 43%; width: 84%; left: -9%; transform: rotate(-5deg); }
+.access { display: flex; align-items: center; justify-content: center; position: relative; padding: 58px 42px 92px; }
+.form-wrap { width: min(100%, 352px); }
+h2 { font-size: 31px; letter-spacing: .02em; }
+#authNote { color: var(--muted); margin: 5px 0 30px; }
+label { display: block; font-weight: 600; margin: 19px 0 8px; }
+.field { display: flex; align-items: center; border: 1px solid #d7e0dc; border-radius: 10px; padding-left: 15px; gap: 11px; color: #7a8c86; }
+.field:focus-within { border-color: var(--brand); box-shadow: var(--ring); color: var(--brand); }
+.field input { flex: 1; width: 0; height: 47px; border: none; outline: none; background: none; color: var(--ink); }
+.reveal { width: 42px; height: 43px; }
+.reveal:hover { color: var(--brand); }
+.submit { width: 100%; background: var(--brand); color: #fff; border-radius: 10px; font-size: 15px; height: 49px; margin-top: 27px; font-weight: 600; position: relative; }
+.submit .icon { position: absolute; right: 20px; top: 15px; }
+.submit:hover { background: var(--deep); box-shadow: 0 5px 14px #08765b24; }
+.error:not(:empty) { margin-top: 12px; color: var(--red); }
+.switch { text-align: center; margin-top: 22px; color: var(--muted); }
+.switch button { font-weight: 600; color: var(--brand); margin-left: 4px; }
+.privacy { position: absolute; bottom: 32px; color: #6d7e77; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.privacy .icon { width: 15px; }
+@media (max-width: 760px) {
+  body { display: block; padding: 0; background: #fff; }
+  .auth { display: block; border-radius: 0; min-height: 0; box-shadow: none; }
+  .cover { height: clamp(144px, 26svh, 246px); padding: 25px; }
+  .cover::after { inset: 10% 0 0; background-size: 170% 100%; }
+  .brand { font-size: 19px; }
+  .brand img { width: 32px; height: 32px; }
+  .intro { display: none; }
+  .flight { width: 59%; max-width: 320px; right: 23%; left: auto; top: 29%; }
+  .access { padding: 29px 28px 24px; display: block; }
+  .form-wrap { margin: auto; }
+  .privacy { position: static; justify-content: center; margin-top: 40px; font-size: 11px; }
+  h2 { font-size: 27px; }
+  #authNote { margin-bottom: 21px; }
+}

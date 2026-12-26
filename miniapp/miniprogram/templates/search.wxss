@@ -1,0 +1,6 @@
+.find { border-radius:22rpx; background:#fff; padding:0 26rpx; border:1rpx solid #e2ebe7; height:88rpx; }
+.lens { width:27rpx; height:27rpx; flex-shrink:0; border:3rpx solid #719088; border-radius:50%; position:relative; margin-right:24rpx; }
+.lens::after { content:''; position:absolute; bottom:-5rpx; right:-9rpx; width:13rpx; height:3rpx; background:#719088; transform:rotate(45deg); border-radius:5rpx; }
+.query { flex:1; height:84rpx; font-size:27rpx; }
+.hint { color:#789088; }
+.clear { font-size:38rpx; line-height:80rpx; width:72rpx; color:#789088; margin-right:-20rpx; }

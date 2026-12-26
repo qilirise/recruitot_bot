@@ -1,0 +1,100 @@
+.welcome {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px 36px;
+  min-height: 182px;
+  border-radius: 18px;
+  background:
+    linear-gradient(90deg, #e0f3ea 0%, #e0f3ea 35%, #e0f3eae3 41%, transparent 62%),
+    #e0f3ea url('../assets/hills.svg') right bottom / min(71%, 844px) 100% no-repeat;
+  box-shadow: inset 0 0 0 1px #3f896414;
+}
+.flight { position: absolute; z-index: -1; right: 22%; top: 12%; width: min(36%, 435px); }
+.date { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #387060; }
+.date .icon { width: 16px; }
+.welcome h1 { max-width: 52%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 32px; line-height: 1.4; margin: 9px 0; color: #103e32; }
+.welcome p { color: #41665b; }
+.welcome b { margin-inline: 2px; color: var(--brand); font-size: 18px; vertical-align: -1px; }
+.divider { display: inline-block; margin: 0 16px; height: 13px; vertical-align: -1px; border-left: 1px solid #a8cbbd; }
+.dashboard { display: grid; grid-template-columns: minmax(0, 1fr) clamp(306px, 26%, 338px); align-items: start; gap: 22px; margin-top: 22px; }
+aside { display: grid; gap: 20px; min-width: 0; }
+aside .panel { padding: 22px; }
+.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 12px; margin: 25px 0 6px; }
+.metrics a {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr;
+  gap: 1px 11px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.metrics strong { color: var(--ink); font-size: 24px; line-height: 1.2; font-weight: 650; }
+.metrics .icon {
+  grid-row: span 2;
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--brand);
+}
+.metrics a:nth-child(2) .icon { background: #edf3ff; color: #4d76c2; }
+.metrics a:nth-child(3) .icon { background: #f1edff; color: #795fc1; }
+.metrics a:nth-child(4) .icon { background: #fff2db; color: #bc771d; }
+.metrics a:hover :is(span, strong) { color: var(--brand); }
+aside .schedule { padding-bottom: 12px; }
+@media (max-width: 1120px) {
+  .dashboard { grid-template-columns: minmax(0, 1fr) 285px; gap: 16px; }
+  aside .panel { padding: 18px; }
+  .metrics { column-gap: 6px; }
+  .metrics a { column-gap: 8px; }
+  .welcome { min-height: 158px; }
+}
+@media (max-width: 955px) {
+  .dashboard { grid-template-columns: minmax(0, 1fr); }
+  aside { grid-row: 1; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .welcome { min-height: 146px; padding: 20px 26px; }
+  .welcome h1 { font-size: 26px; }
+  .flight { right: 21%; top: 18%; }
+}
+@media (max-width: 759px) {
+  .welcome {
+    min-height: 120px;
+    border-radius: 14px;
+    padding: 17px 18px;
+    background-size: 100% 100%, max(100%, 466px) 100%;
+    background-image: linear-gradient(90deg,#e0f3ea 5%,#e0f3eaeb 38%, #e0f3eab0 55%, transparent 82%), url('../assets/hills.svg');
+  }
+  .flight { right: 2%; width: 43%; top: 17%; mask-image: linear-gradient(90deg, transparent, black 28%); }
+  .welcome h1 { font-size: 22px; margin: 8px 0 5px; max-width: 62%; }
+  .date, .welcome p { font-size: 12px; }
+  .welcome p { color: #284a3f; }
+  .welcome b { font-size: 15px; margin: 0; color: var(--deep); }
+  .divider { margin: 0 9px; border-color: #84ad9e; }
+  .dashboard { margin-top: 12px; gap: 12px; }
+  aside { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  aside .summary { border-radius: 14px 14px 0 0; border-bottom: 0; }
+  aside .panel { padding: 14px; }
+  .metrics { grid-template-columns: repeat(4, 1fr); gap: 0; margin: 12px -8px 0; }
+  .metrics a { display: flex; flex-direction: column-reverse; gap: 2px; font-size: 12px; }
+  .metrics a + a { border-left: 1px solid var(--border); }
+  .metrics .icon { display: none; }
+  .metrics strong { font-size: 21px; }
+  aside .schedule { padding-block: 10px; border-radius: 0 0 14px 14px; }
+  .schedule:has(.agenda-empty) { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; }
+  .schedule:has(.agenda-empty) h2 { display: none; }
+  .add-event { min-height: 32px; }
+  .panel-title > :is(a, button) { font-size: 12px; }
+}
+@media (max-width: 374px) {
+  .welcome { padding-inline: 14px; }
+  .welcome h1 { font-size: 20px; }
+  .welcome p { text-shadow: 0 0 4px #fff, 0 0 8px #fff; }
+  .welcome .divider { margin: 0 5px; }
+  .welcome b { font-size: 14px; }
+  .flight { top: 12%; }
+}

@@ -2,114 +2,91 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>登录 · 27秋招</title>
-<style>
-:root{
-  --primary:#3b6ef6; --primary-dark:#2a56d0; --primary-light:#e8effe;
-  --bg:#eef2fa; --card:#fff; --border:#e3e8f0;
-  --text:#1e293b; --gray:#64748b; --red:#dc2626; --green:#16a34a;
-}
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:"PingFang SC","Microsoft YaHei",-apple-system,sans-serif;background:linear-gradient(135deg,#3b6ef6 0%,#6d8ff8 50%,#9db4f8 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-.auth-wrap{width:100%;max-width:420px}
-.logo-box{text-align:center;color:#fff;margin-bottom:22px}
-.logo-box .icon{font-size:46px;display:block;margin-bottom:6px}
-.logo-box h1{font-size:22px;font-weight:800;letter-spacing:1px;text-shadow:0 2px 8px rgba(0,0,0,.15)}
-.logo-box p{font-size:13px;opacity:.9;margin-top:4px}
-.card{background:var(--card);border-radius:18px;box-shadow:0 20px 50px rgba(15,23,42,.25);padding:30px 30px 26px}
-.tabs{display:flex;background:#f1f5f9;border-radius:11px;padding:4px;margin-bottom:22px}
-.tabs button{flex:1;border:none;background:transparent;padding:9px 0;border-radius:8px;font-size:14px;font-weight:700;color:var(--gray);cursor:pointer;transition:.15s}
-.tabs button.active{background:#fff;color:var(--primary);box-shadow:0 2px 6px rgba(30,41,59,.1)}
-.form{display:none}
-.form.show{display:block}
-.row{margin-bottom:14px}
-.row label{display:block;font-size:12px;color:var(--gray);margin-bottom:5px;font-weight:600}
-.row input{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;outline:none;transition:.15s;font-family:inherit}
-.row input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(59,110,246,.13)}
-.btn-main{width:100%;border:none;background:var(--primary);color:#fff;padding:11px 0;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;transition:.15s;margin-top:4px}
-.btn-main:hover{background:var(--primary-dark);transform:translateY(-1px)}
-.msg{font-size:12.5px;margin-top:10px;min-height:18px;text-align:center}
-.msg.err{color:var(--red)}
-.msg.ok{color:var(--green)}
-.tip{margin-top:16px;padding-top:14px;border-top:1px dashed var(--border);font-size:12px;color:var(--gray);line-height:1.8;text-align:center}
-.tip a{color:var(--primary);text-decoration:none;font-weight:600}
-.foot{text-align:center;color:rgba(255,255,255,.85);font-size:12px;margin-top:18px;line-height:1.8}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · 秋招日报</title>
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/login.css">
+<script defer src="js/calendar.js"></script>
 </head>
 <body>
-<div class="auth-wrap">
-  <div class="logo-box">
-    <span class="icon">🚀</span>
-    <h1>27届秋招日报</h1>
-    <p>登录后管理你的投递 · 测评 · 面试 · Offer</p>
-  </div>
-
-  <div class="card">
-    <div class="tabs">
-      <button id="tabLogin" class="active" onclick="switchTab('login')">登 录</button>
-      <button id="tabReg" onclick="switchTab('reg')">注 册</button>
+<main class="auth">
+  <section class="cover">
+    <div class="brand"><img src="assets/mark.svg" alt="">秋招日报<span data-cohort></span></div>
+    <div class="intro">
+      <h1>每一步，都有方向。</h1>
+      <p>发现校招机会，安排测评和面试，记录每一次投递。</p>
     </div>
-
-    <!-- 登录 -->
-    <div class="form show" id="formLogin">
-      <div class="row"><label>用户名</label><input type="text" id="loginName" placeholder="输入用户名" autocomplete="username"></div>
-      <div class="row"><label>密码</label><input type="password" id="loginPwd" placeholder="输入密码" autocomplete="current-password"></div>
-      <button class="btn-main" onclick="doLogin()">登 录</button>
-      <div class="msg" id="loginMsg"></div>
+    <img class="flight" src="assets/flight.svg" alt="">
+  </section>
+  <section class="access">
+    <div class="form-wrap">
+      <h2 id="authTitle">欢迎回来</h2>
+      <p id="authNote">登录你的账户，继续查看秋招进度。</p>
+      <form id="formLogin">
+        <label for="loginName">用户名</label>
+        <div class="field"><i data-icon="user"></i><input id="loginName" placeholder="输入用户名" autocomplete="username" required></div>
+        <label for="loginPwd">密码</label>
+        <div class="field"><i data-icon="lock"></i><input type="password" id="loginPwd" placeholder="输入密码" autocomplete="current-password" required><button type="button" class="reveal" aria-label="显示密码"><i data-icon="eye"></i></button></div>
+        <p class="error" id="loginMsg" role="alert"></p>
+        <button class="submit" type="submit">登录<i data-icon="arrow"></i></button>
+        <p class="switch">还没有账户？<button type="button" id="tabReg">立即注册</button></p>
+      </form>
+      <form id="formReg" hidden>
+        <label for="regName">用户名</label>
+        <div class="field"><i data-icon="user"></i><input id="regName" placeholder="2 至 20 个中文、字母、数字或下划线" autocomplete="username" required></div>
+        <label for="regPwd">密码</label>
+        <div class="field"><i data-icon="lock"></i><input type="password" id="regPwd" placeholder="至少 4 位，请勿复用重要密码" autocomplete="new-password" required><button type="button" class="reveal" aria-label="显示密码"><i data-icon="eye"></i></button></div>
+        <label for="regPwd2">确认密码</label>
+        <div class="field"><i data-icon="lock"></i><input type="password" id="regPwd2" placeholder="再次输入密码" autocomplete="new-password" required></div>
+        <p class="error" id="regMsg" role="alert"></p>
+        <button class="submit" type="submit">注册并登录<i data-icon="arrow"></i></button>
+        <p class="switch">已有账户？<button type="button" id="tabLogin">返回登录</button></p>
+      </form>
     </div>
-
-    <!-- 注册 -->
-    <div class="form" id="formReg">
-      <div class="row"><label>用户名</label><input type="text" id="regName" placeholder="2-20位 中文/字母/数字/下划线" autocomplete="username"></div>
-      <div class="row"><label>密码</label><input type="password" id="regPwd" placeholder="至少 4 位" autocomplete="new-password"></div>
-      <div class="row"><label>确认密码</label><input type="password" id="regPwd2" placeholder="再次输入密码" autocomplete="new-password"></div>
-      <button class="btn-main" onclick="doRegister()">注册并登录</button>
-      <div class="msg" id="regMsg"></div>
-    </div>
-
-    <div class="tip">
-      数据保存在本浏览器中，每个账户独立。<br>
-      已有投递信息？首次注册会自动迁移到你的账户。
-    </div>
-  </div>
-
-  <div class="foot">27秋招日报 · 数据每日自动更新 · 支持多账户</div>
-</div>
-
+    <p class="privacy"><i data-icon="shield"></i>账户保存在本浏览器，投递数据可选云同步</p>
+  </section>
+</main>
 <script src="auth.js"></script>
+<script src="js/icons.js"></script>
 <script>
-function $(id){ return document.getElementById(id); }
-function switchTab(t){
-  $('tabLogin').classList.toggle('active', t==='login');
-  $('tabReg').classList.toggle('active', t==='reg');
-  $('formLogin').classList.toggle('show', t==='login');
-  $('formReg').classList.toggle('show', t==='reg');
-  $('loginMsg').textContent=''; $('regMsg').textContent='';
+const $ = id => document.getElementById(id);
+function switchTab(register) {
+  $('formLogin').hidden = register;
+  $('formReg').hidden = !register;
+  $('authTitle').textContent = register ? '创建账户' : '欢迎回来';
+  $('authNote').textContent = register ? '首次注册会自动导入本机已有的投递记录。' : '登录你的账户，继续查看秋招进度。';
+  $('loginMsg').textContent = $('regMsg').textContent = '';
+  $(register ? 'regName' : 'loginName').focus();
 }
-function msg(el, text, ok){ el.textContent=text; el.className='msg '+(ok?'ok':'err'); }
-
-function doLogin(){
-  const name=$('loginName').value, pwd=$('loginPwd').value;
-  const r = Auth.login(name, pwd);
-  if(r.ok){ msg($('loginMsg'), '登录成功，正在进入…', true); setTimeout(()=>location.href='index.html', 400); }
-  else msg($('loginMsg'), r.msg, false);
-}
-function doRegister(){
-  const name=$('regName').value, pwd=$('regPwd').value, pwd2=$('regPwd2').value;
-  if(pwd!==pwd2){ msg($('regMsg'), '两次密码不一致', false); return; }
-  const r = Auth.register(name, pwd);
-  if(r.ok){ msg($('regMsg'), '注册成功，正在进入…', true); setTimeout(()=>location.href='index.html', 400); }
-  else msg($('regMsg'), r.msg, false);
-}
-// Enter key submits
-document.addEventListener('keydown', e=>{
-  if(e.key!=='Enter') return;
-  const onLogin = $('formLogin').classList.contains('show');
-  onLogin ? doLogin() : doRegister();
+$('tabLogin').onclick = () => switchTab(false);
+$('tabReg').onclick = () => switchTab(true);
+document.querySelectorAll('.reveal').forEach(button => {
+  button.onclick = () => {
+    const input = button.previousElementSibling;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    button.innerHTML = Icons.icon(show ? 'hidden' : 'eye');
+    button.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+  };
 });
-// 已登录则直接进入
-if(Auth.currentUser()){ location.href='index.html'; }
+function submit(event) {
+  event.preventDefault();
+  const register = event.currentTarget === $('formReg');
+  const prefix = register ? 'reg' : 'login';
+  const name = $(prefix + 'Name').value;
+  const password = $(prefix + 'Pwd').value;
+  const output = $(prefix + 'Msg');
+  if (register && password !== $('regPwd2').value) {
+    output.textContent = '两次输入的密码不一致';
+    return;
+  }
+  const result = register ? Auth.register(name, password) : Auth.login(name, password);
+  if (result.ok) location.replace('index.html');
+  else output.textContent = result.msg;
+}
+$('formLogin').onsubmit = $('formReg').onsubmit = submit;
+if (Auth.currentUser()) location.replace('index.html');
 </script>
 </body>
 </html>

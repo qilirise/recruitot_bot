@@ -1,106 +1,137 @@
-/* ============================================================
- * auth.js — 27秋招多用户认证库（纯前端 localStorage 方案）
- * 用法：在所有页面 <script src="auth.js"> 之后调用：
- *   const u = currentUser();          // {uid, username} | null
- *   if(!u) location.href='login.html';
- *   trackKey('qiuzhao27_track_v1')    // -> qiuzhao27_track_<uid>（按用户隔离）
- * ============================================================ */
-(function(){
-  const USERS_KEY = 'qiuzhao27_users_v1';
-  const SESSION_KEY = 'qiuzhao27_session_v1';
-  // 旧版（无用户后缀）的数据 key —— 用于首次登录时迁移老数据
-  const LEGACY_KEYS = ['qiuzhao27_track_v1', 'qiuzhao27_entries_v1'];
+// 浏览器本地账户。兼容旧版密码摘要和存储键，仅用于区分设备上的个人档案。
+window.Auth = (() => {
+  'use strict';
 
-  /* ---------- 基础工具 ---------- */
-  function getJSON(key, def){
-    try{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; }catch(e){ return def; }
-  }
-  function setJSON(key, val){
-    try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){}
-  }
+  const usersKey = 'qiuzhao27_users_v1';
+  const sessionKey = 'qiuzhao27_session_v1';
+  const dataKeys = Object.freeze({
+    track: 'qiuzhao27_track_v1',
+    entries: 'qiuzhao27_entries_v1',
+    hided: 'qiuzhao27_hided_v1',
+  });
+  const userKey = (base, user = currentUser()) => user ? base + '_' + user.uid : base;
+  const cloudKey = user => 'qiuzhao27_cloud_' + user.username;
+  const failure = msg => ({ ok: false, msg });
 
-  /* ---------- 密码哈希（本地应用防明文，非安全级） ---------- */
-  function hashPwd(username, pwd){
-    let h = 5381;
-    const s = username + '::' + pwd + '::qiuzhao27salt';
-    for(let i=0;i<s.length;i++){ h = ((h<<5)+h+s.charCodeAt(i))|0; }
-    return 'h' + (h>>>0).toString(36) + '_' + s.length;
-  }
-
-  /* ---------- 用户管理 ---------- */
-  function getUsers(){ return getJSON(USERS_KEY, []); }
-  function saveUsers(users){ setJSON(USERS_KEY, users); }
-
-  function register(username, password){
-    username = (username||'').trim();
-    if(username.length < 2) return {ok:false, msg:'用户名至少 2 个字符'};
-    if(!/^[\w\u4e00-\u9fa5]{2,20}$/.test(username)) return {ok:false, msg:'用户名仅限中文/字母/数字/下划线，2-20位'};
-    if((password||'').length < 4) return {ok:false, msg:'密码至少 4 位'};
-    const users = getUsers();
-    if(users.some(u=>u.username===username)) return {ok:false, msg:'该用户名已被注册'};
-    const uid = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
-    const user = {uid, username, passHash: hashPwd(username, password), createdAt: new Date().toLocaleString('zh-CN',{hour12:false})};
-    users.push(user);
-    saveUsers(users);
-    // 仅当这是「第一个用户」时才迁移旧版无用户数据（避免后续账号继承他人数据）
-    if(users.length === 1){
-      migrateLegacy(uid);
+  // 注册、清理、拉取都可能写多个键。容量不足等异常发生时恢复之前的内容。
+  function writeBatch(changes) {
+    const undo = [];
+    function store(key, value) {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
     }
-    setSession(user);
-    return {ok:true, user};
+    try {
+      for (const [key, value] of changes) {
+        const old = localStorage.getItem(key);
+        if (old === value) continue;
+        store(key, value);
+        undo.push([key, old]);
+      }
+    } catch (error) {
+      for (const [key, value] of undo.reverse()) store(key, value);
+      throw error;
+    }
   }
 
-  function login(username, password){
-    username = (username||'').trim();
+  // 写入前严格读取，防止损坏的账户列表被当作空列表覆盖。
+  function readUsers() {
+    const users = JSON.parse(localStorage.getItem(usersKey) ?? '[]');
+    if (!Array.isArray(users) || users.some(u => !u?.uid || !u.username)) {
+      throw new Error('账户列表格式错误');
+    }
+    return users;
+  }
+
+  function getUsers() {
+    try { return readUsers(); } catch { return []; }
+  }
+
+  function currentUser(users = getUsers()) {
+    try {
+      const session = JSON.parse(localStorage.getItem(sessionKey));
+      const user = users.find(u => u.uid === session?.uid);
+      return user ? { uid: user.uid, username: user.username } : null;
+    } catch { return null; }
+  }
+
+  function isPrimary() {
     const users = getUsers();
-    const u = users.find(x=>x.username===username);
-    if(!u) return {ok:false, msg:'用户名不存在'};
-    if(u.passHash !== hashPwd(username, password)) return {ok:false, msg:'密码错误'};
-    setSession(u);
-    return {ok:true, user:u};
+    return !!users.length && currentUser(users)?.uid === users[0].uid;
   }
 
-  function logout(){
-    try{ localStorage.removeItem(SESSION_KEY); }catch(e){}
+  function hashPwd(username, password) {
+    const s = username + '::' + password + '::qiuzhao27salt';
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return 'h' + (h >>> 0).toString(36) + '_' + s.length;
   }
 
-  /* ---------- 会话 ---------- */
-  function setSession(user){ setJSON(SESSION_KEY, {uid:user.uid, username:user.username, loginAt:Date.now()}); }
-  function currentUser(){
-    const s = getJSON(SESSION_KEY, null);
-    if(!s || !s.uid) return null;
-    // 校验用户仍存在
-    const users = getUsers();
-    const u = users.find(x=>x.uid===s.uid);
-    if(!u) return null;
-    return {uid:u.uid, username:u.username};
+  function startSession(user, changes = []) {
+    const { uid, username } = user;
+    changes.push([sessionKey, JSON.stringify({ uid, username, loginAt: Date.now() })]);
+    writeBatch(changes);
+    return { ok: true, user };
   }
 
-  /* ---------- 数据 key 隔离 ---------- */
-  function userKey(base){
-    const u = currentUser();
-    return u ? (base + '_' + u.uid) : base;
-  }
-
-  /* ---------- 旧数据迁移（仅第一个用户注册时调用） ---------- */
-  function migrateLegacy(uid){
-    try{
-      LEGACY_KEYS.forEach(base=>{
-        const legacy = localStorage.getItem(base);
-        if(legacy === null) return;
-        const newKey = base + '_' + uid;
-        if(localStorage.getItem(newKey) === null){
-          localStorage.setItem(newKey, legacy);
+  function register(username, password) {
+    username = (username || '').trim();
+    if (username.length < 2) return failure('用户名至少 2 个字符');
+    if (!/^[\w\u4e00-\u9fa5]{2,20}$/.test(username)) return failure('用户名仅限中文/字母/数字/下划线，2-20位');
+    if ((password || '').length < 4) return failure('密码至少 4 位');
+    try {
+      const users = readUsers();
+      if (users.some(u => u.username === username)) return failure('该用户名已被注册');
+      const user = {
+        uid: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        username, passHash: hashPwd(username, password),
+        createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+      };
+      const changes = [[usersKey, JSON.stringify([...users, user])]];
+      // 仅第一个账户继承未区分用户的旧数据。
+      if (!users.length) {
+        for (const base of Object.values(dataKeys)) {
+          const legacy = localStorage.getItem(base);
+          if (legacy !== null) changes.push([base, null], [userKey(base, user), legacy]);
         }
-        // 迁移后删除旧 key：确保后续注册的账号不会再次继承旧数据（数据隔离关键）
-        try{ localStorage.removeItem(base); }catch(e){}
-      });
-    }catch(e){}
+      }
+      return startSession(user, changes);
+    } catch { return failure('注册失败，请检查浏览器存储权限、空间和账户数据'); }
   }
 
-  /* ---------- 导出全局 API ---------- */
-  window.Auth = {
-    register, login, logout, currentUser, userKey,
-    hashPwd, getUsers,
+  function login(username, password) {
+    username = (username || '').trim();
+    try {
+      const user = readUsers().find(u => u.username === username);
+      if (!user) return failure('用户名不存在');
+      if (user.passHash !== hashPwd(username, password)) return failure('密码错误');
+      return startSession(user);
+    } catch { return failure('登录失败，请检查浏览器存储和账户数据'); }
+  }
+
+  function logout() {
+    try { localStorage.removeItem(sessionKey); return true; } catch { return false; }
+  }
+
+  function cleanAccounts(keepNames) {
+    try {
+      const users = readUsers();
+      const me = currentUser(users);
+      if (!me || !keepNames.includes(me.username)) return failure('请先登录需要保留的账户');
+      const keep = users.filter(u => keepNames.includes(u.username));
+      const removed = users.filter(u => !keepNames.includes(u.username));
+      const changes = [];
+      for (const user of removed) {
+        for (const base of Object.values(dataKeys)) changes.push([userKey(base, user), null]);
+        changes.push([cloudKey(user), null]);
+      }
+      changes.push([usersKey, JSON.stringify(keep)]);
+      writeBatch(changes);
+      return { ok: true, removed: removed.map(u => u.username), kept: keep.map(u => u.username) };
+    } catch { return failure('清理失败，请检查浏览器存储和账户数据'); }
+  }
+
+  return {
+    register, login, logout, currentUser, getUsers, isPrimary, hashPwd, cleanAccounts,
+    usersKey, sessionKey, dataKeys, userKey, cloudKey, writeBatch,
   };
 })();

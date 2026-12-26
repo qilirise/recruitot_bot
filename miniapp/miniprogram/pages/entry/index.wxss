@@ -1,0 +1,19 @@
+.kinds { border-radius: 22rpx; background: #e3ece7; padding: 7rpx; margin-bottom: 22rpx; }
+.kinds button { flex: 1; font-size: 28rpx; color: #57736a; font-weight: 500; line-height: 76rpx; padding: 0; background: transparent; border-radius: 18rpx; }
+.kinds .selected { background: #fff; color: #096b55; font-weight: 600; box-shadow: 0 2rpx 8rpx rgba(18,59,52,.06); }
+.form { margin-bottom: 22rpx; }
+.heading { font-weight: 700; font-size: 32rpx; }
+.form .label { margin: 30rpx 0 0; font-size: 26rpx; color: #36554b; }
+.form .field { margin-top: 18rpx; width: 100%; box-sizing: border-box; font-size: 28rpx; }
+.form input, .pick { height: 92rpx; }
+.pick text + text { color: #789086; font-size: 36rpx; }
+.form .links, .form .notes { line-height: 1.6; height: 210rpx; padding: 22rpx; }
+.form .notes { height: 154rpx; }
+.datetime picker { width: 48.5%; }
+.hint { margin-top: 14rpx; line-height: 1.65; }
+.form .reset { margin: 0; padding: 0 4rpx; width: auto; font-size: 25rpx; background: transparent; color: #096b55; line-height: 52rpx; }
+.selected-company { margin-top: 22rpx; word-break: break-all; }
+.selected-company .name { font-size: 30rpx; font-weight: 600; }
+.choice { margin-top: 20rpx; padding-top: 20rpx; border-top: 1rpx solid #edf1ef; }
+.choice .muted, .selected-company .muted { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin-top: 6rpx; }
+.save { width: 100%; margin-top: 34rpx; }
