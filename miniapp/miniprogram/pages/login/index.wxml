@@ -1,0 +1,22 @@
+<view class="login">
+  <view class="cover">
+    <image class="illustration" src="./flight.png" mode="aspectFill" aria-hidden="true"/>
+    <view class="brand">秋招日报</view>
+    <view class="slogan">让每次投递，都有下文。</view>
+  </view>
+  <view class="panel">
+    <view class="between heading">
+      <view class="welcome">欢迎回来</view>
+      <button class="toggle" bindtap="help">迁移旧记录<text class="chevron">›</text></button>
+    </view>
+    <view class="intro">用同一个微信登录，在任意设备接着查看投递进度、测评和面试日程。</view>
+    <view class="notice row">
+      <image class="shield" src="./shield.png" aria-hidden="true"/>
+      <view class="consent">{{cloud ? '登录后通过微信身份读写云端记录。' : '云端未连接，暂时仅可浏览职位。'}}</view>
+      <navigator url="/pages/privacy/index">数据与隐私</navigator>
+    </view>
+    <view class="error" wx:if="{{error}}">{{error}}</view>
+    <button class="primary submit" disabled="{{busy || !cloud}}" loading="{{busy}}" bindtap="wechat">微信一键登录</button>
+    <button class="secondary submit" disabled="{{busy}}" bindtap="browse">先浏览职位</button>
+  </view>
+</view>

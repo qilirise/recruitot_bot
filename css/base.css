@@ -1,0 +1,40 @@
+:root {
+  --ink: #162f2a;
+  --muted: #637570;
+  --brand: #08765b;
+  --deep: #075b48;
+  --tint: #e6f5ee;
+  --border: #e0e8e4;
+  --bg: #f5f7f6;
+  --red: #bc4740;
+  --amber: #a16321;
+  --ring: 0 0 0 3px #08765b1c;
+  --shadow: 0 2px 5px #182f2604, 0 6px 20px #182f2603;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, p, form, fieldset { margin: 0; }
+body {
+  color: var(--ink);
+  background: var(--bg);
+  font: 14px/1.6 "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+input, select, button { font: inherit; color: inherit; }
+button, a, select { -webkit-tap-highlight-color: transparent; }
+button, select { cursor: pointer; }
+a { color: var(--brand); text-decoration: none; }
+button { border: 0; padding: 0; background: transparent; }
+button, a { transition: background-color .16s, border-color .16s, color .16s, box-shadow .16s; }
+button:disabled { opacity: .52; cursor: default; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+::selection { background: #b1e6cd; color: var(--ink); }
+::placeholder { color: #85938f; }
+.icon { width: 18px; height: 18px; flex: none; vertical-align: middle; pointer-events: none; }
+.brand { font-size: 21px; display: inline-flex; align-items: center; gap: 10px; font-weight: 720; letter-spacing: .5px; color: #143c32; white-space: nowrap; }
+.brand img { width: 35px; height: 35px; }
+.brand span { font-size: 11px; line-height: 20px; color: var(--brand); border: 1px solid #b8e2d0; border-radius: 6px; padding: 0 6px; font-weight: 600; background: #edf9f3; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

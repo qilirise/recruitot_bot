@@ -1,0 +1,29 @@
+<import src="./event-list.wxml" />
+<view class="screen">
+  <view class="agenda-head">
+    <view class="between">
+      <text class="date">{{date}}</text>
+      <button class="add" bindtap="add">＋ 添加日程</button>
+    </view>
+    <view class="quantity">今天有 <text>{{todayCount}}</text> 项待办</view>
+    <view class="subtitle">全部待办中有 {{interviews}} 场面试，{{tests}} 项测评</view>
+  </view>
+  <view class="row sections">
+    <button class="{{!done ? 'current' : ''}}" data-tab="pending" bindtap="switchSection">待办 {{total}}</button>
+    <button class="{{done ? 'current' : ''}}" data-tab="history" bindtap="switchSection">已完成 {{history}}</button>
+  </view>
+  <view class="row filters">
+    <button class="{{filter === 'all' ? 'selected' : ''}}" data-value="all" bindtap="filter">全部</button>
+    <button class="{{filter === 'today' ? 'selected' : ''}}" data-value="today" bindtap="filter">今天</button>
+    <button class="{{filter === 'interview' ? 'selected' : ''}}" data-value="interview" bindtap="filter">面试</button>
+    <button class="{{filter === 'test' ? 'selected' : ''}}" data-value="test" bindtap="filter">测评</button>
+  </view>
+  <template is="events" data="{{events, showName: true}}" />
+  <view wx:if="{{!events.length}}" class="empty">
+    <view class="empty-title">{{done ? '暂无已完成的日程' : filter === 'today' ? '今天没有待办' : '暂无待办日程'}}</view>
+    <view class="muted">{{done ? '标记完成后，可在这里回看。' : '收到测评或面试通知后，把时间记在这里。'}}</view>
+    <button wx:if="{{filter !== 'all'}}" class="secondary" data-value="all" bindtap="filter">查看全部</button>
+    <button wx:elif="{{!done}}" class="secondary" bindtap="add">添加日程</button>
+  </view>
+  <button wx:if="{{remaining}}" class="more" bindtap="more">继续查看 · 还剩 {{remaining}} 项</button>
+</view>

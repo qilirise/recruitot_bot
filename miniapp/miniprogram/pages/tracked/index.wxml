@@ -1,0 +1,12 @@
+<view class="screen {{paused ? 'paused' : ''}}">
+  <view class="between portfolio">
+    <text class="title">投递进度</text>
+    <button class="primary add-entry" bindtap="entry">＋ 新增投递</button>
+  </view>
+  <view class="row summary">
+    <button wx:for="{{metrics}}" wx:key="key" class="stage {{index + 2 === statusIdx ? 'chosen' : ''}}" data-status="{{item.key}}" bindtap="metric">
+      <view class="number">{{item.count}}</view>{{item.label}}
+    </button>
+  </view>
+  <include src="../../templates/registry.wxml" />
+</view>

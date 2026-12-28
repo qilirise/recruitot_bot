@@ -1,0 +1,19 @@
+.identity{background:linear-gradient(123deg,#103d34,#096b55);border-radius:32rpx;padding:36rpx 34rpx;color:white}
+.id-block{min-width:0;flex:1;margin-right:20rpx}
+.eyebrow{font-size:23rpx;color:#bcdbd1;letter-spacing:1rpx}
+.nickname{font-size:42rpx;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:5rpx}
+.switch{padding:12rpx 23rpx;border:1rpx solid rgba(255,255,255,.36);border-radius:36rpx;color:white;font-size:24rpx}
+.stats{display:flex;border-top:1rpx solid rgba(255,255,255,.18);margin-top:30rpx;padding-top:23rpx}
+.stat{flex:1}.stat:last-child{text-align:right}.stat:nth-child(2),.stat:nth-child(3){text-align:center}
+.num{font-size:40rpx;font-weight:600}.stat:last-child .num{color:#ffdf95}.stat-text{font-size:23rpx;color:#cde6de}
+.caption{font-size:26rpx;color:#506960;margin:34rpx 4rpx 15rpx;font-weight:600}
+.group{padding:0 30rpx}
+.line{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;min-height:101rpx;border-bottom:1rpx solid #edf2ef;color:#16362f;font-size:28rpx;font-weight:500}
+.line:last-child{border:none}
+.arrow,.trail{color:#6a827a;font-weight:400}.arrow{font-size:37rpx}.trail{font-size:24rpx}
+.hint{padding:20rpx 6rpx;color:#70857f;font-size:24rpx;line-height:1.7}
+.manage{display:flex;align-items:center;justify-content:center;color:#a5b7b0}
+.manage button{color:#096b55;font-size:25rpx;padding:20rpx 26rpx}
+.manage .remove{color:#a74c42}
+
+.tools{margin-top:6rpx}

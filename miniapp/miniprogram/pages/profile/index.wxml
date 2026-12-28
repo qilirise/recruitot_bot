@@ -1,0 +1,34 @@
+<view class="screen">
+  <view class="identity">
+    <view class="between">
+      <view class="id-block">
+        <view class="eyebrow">微信账户 · 云端保存</view>
+        <view class="nickname">{{name}}</view>
+      </view>
+      <button class="switch" bindtap="logout" disabled="{{syncing}}">退出登录</button>
+    </view>
+    <view class="stats">
+      <view wx:for="{{stats}}" wx:key="label" class="stat">
+        <view class="num">{{item.n}}</view><view class="stat-text">{{item.label}}</view>
+      </view>
+    </view>
+  </view>
+  <view class="caption">账户与数据</view>
+  <view class="card group">
+    <button class="line" bindtap="sync" disabled="{{syncing}}" loading="{{syncing}}">刷新云端记录<text class="trail">{{syncText}}  ›</text></button>
+    <navigator class="line" url="/pages/migrate/index">迁移旧记录<text class="trail">原小程序账户  ›</text></navigator>
+    <button class="line" bindtap="importFile" disabled="{{syncing}}">导入网页版记录<text class="trail">合并 JSON  ›</text></button>
+    <button class="line" bindtap="exportFile" disabled="{{syncing}}">导出账户记录<text class="trail">发送文件  ›</text></button>
+    <navigator class="line" url="/pages/privacy/index">数据与隐私<text class="arrow">›</text></navigator>
+  </view>
+  <view class="hint">个人记录直接保存到云端。在其他设备修改后，可点「刷新云端记录」查看最新进度。</view>
+  <view class="caption tools">求职工具</view>
+  <view class="card group">
+    <navigator class="line" url="/pages/salary/index">薪资与工作体验<text class="arrow">›</text></navigator>
+    <button class="line" bindtap="resume">简历编辑器<text class="trail">复制网址  ›</text></button>
+    <button class="line" bindtap="refreshFeed" loading="{{updating}}" disabled="{{updating}}">刷新职位库<text class="trail">{{date}}  ›</text></button>
+  </view>
+  <view class="manage">
+    <button bindtap="remove" class="remove" disabled="{{syncing}}">删除云端记录并退出</button>
+  </view>
+</view>

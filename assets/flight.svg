@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 216" fill="none">
+  <defs>
+    <linearGradient id="wing" x1="0" y1="0" x2=".75" y2="1">
+      <stop stop-color="#ffffff"/><stop offset="1" stop-color="#edf9f8"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#7caea9"/><stop offset="1" stop-color="#c1d9d7"/>
+    </linearGradient>
+    <filter id="lift" x="-50%" width="200%" y="-60%" height="240%">
+      <feDropShadow dx="1" dy="8" stdDeviation="8" flood-color="#176051" flood-opacity=".15"/>
+    </filter>
+  </defs>
+  <path d="M3 186C51 129 156 108 209 147S303 192 321 158C340 124 288 103 284 142S339 183 443 99" stroke="#378e7e" stroke-linecap="round" stroke-width="2.45" stroke-dasharray="6 8"/>
+  <g filter="url(#lift)" transform="rotate(-8 493 73)">
+    <path fill="url(#wing)" d="m393 51 196-32-108 63z"/>
+    <path fill="#9abdb9" d="M481 82 589 19 472 132Z"/>
+    <path fill="#558f89" d="m472 132 19-44 32 14Z"/>
+    <path fill="#fff" d="m490 87 99-68-52 113z"/>
+    <path fill="url(#shade)" d="m481 82 108-63-99 68-18 45z"/>
+    <path fill="#e1f1ef" d="m393 51 85 25 111-57-108 63z"/>
+    <path fill="#e5f3f1" d="m490 87 47 45-35-41 87-72z"/>
+  </g>
+  <g fill="#fff"><path d="M356 43q0 12 12 12-12 0-12 12 0-12-12-12 12 0 12-12"/><path d="M595 114q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9"/></g>
+</svg>

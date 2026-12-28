@@ -1,0 +1,10 @@
+@import "../../templates/registry.wxss";
+.paused { visibility:hidden; }
+
+.portfolio { margin-bottom:24rpx; }
+.add-entry { min-height:68rpx; padding:14rpx 24rpx; font-size:26rpx; }
+.summary { padding:10rpx; background:white; border-radius:26rpx; margin-bottom:28rpx; }
+.stage { flex:1; border-radius:19rpx; padding:18rpx 0 16rpx; color:#5e766e; font-size:23rpx; }
+.stage .number { font-variant-numeric:tabular-nums; font-size:37rpx; padding-bottom:3rpx; color:#123b34; font-weight:650; }
+.stage.chosen { color:#dcf4ed; background:#096b55; }
+.stage.chosen .number { color:white; }

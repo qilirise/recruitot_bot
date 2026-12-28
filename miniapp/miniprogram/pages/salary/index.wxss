@@ -1,0 +1,16 @@
+@import "../../templates/search.wxss";
+
+.kinds { background:white; padding:8rpx; border-radius:24rpx; margin-bottom:22rpx; }
+.kinds button { padding:19rpx 0; flex:1; border-radius:18rpx; font-size:27rpx; color:#58736c; }
+.kinds .active { background:#096b55; color:#fff; font-weight:600; }
+.kinds text { opacity:.8; font-size:23rpx; padding-left:6rpx; }
+.source { margin:20rpx 6rpx; line-height:1.7; font-size:23rpx; }
+.report { margin-bottom:22rpx; word-break:break-all; }
+.report .between { align-items:flex-start; }
+.company { font-size:32rpx; font-weight:650; flex:1; }
+.city { max-width:34%; padding:5rpx 14rpx; font-size:23rpx; color:#3e675b; border-radius:10rpx; background:#eff7f3; margin-left:14rpx; }
+.position { margin-top:5rpx; }
+.amount { font-weight:650; color:#096b55; font-size:39rpx; margin-top:19rpx; }
+.amount.long { font-size:30rpx; }
+.notes { display:block; color:#3d554f; line-height:1.8; margin-top:14rpx; font-size:27rpx; white-space:pre-wrap; }
+.meta { border-top:1rpx solid #e9efec; padding-top:17rpx; margin-top:20rpx; }

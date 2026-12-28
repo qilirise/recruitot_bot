@@ -1,0 +1,22 @@
+page {
+  background:#f4f7f6; color:#152f2b; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size:28rpx; line-height:1.55; -webkit-font-smoothing: antialiased;
+}
+view, button, input, textarea, scroll-view, navigator { box-sizing:border-box; }
+button { margin:0; width:auto; padding:0; line-height:1.45; font-size:inherit; font-weight:500; background:transparent; border-radius:0; }
+button::after { border:none; }
+button[disabled] { opacity:.5; }
+button.button-hover, .press { opacity:.75; }
+.screen { padding:32rpx; padding-bottom:calc(44rpx + env(safe-area-inset-bottom)); }
+.card { background:white; border-radius:28rpx; padding:28rpx; box-shadow:0 5rpx 20rpx rgba(16,60,50,.035); }
+.title { font-size:38rpx; font-weight:650; line-height:1.4; color:#123b34; }
+.muted { font-size:24rpx; color:#697f79; }
+.primary, .secondary { display:flex; align-items:center; justify-content:center; min-height:84rpx; padding:16rpx 26rpx; border-radius:20rpx; font-size:28rpx; font-weight:600; }
+.primary { background:#096b55; color:white; }
+.secondary { color:#096b55; background:#e4f3ed; }
+.label { color:#3b5750; font-size:25rpx; display:block; margin-bottom:10rpx; }
+.field { width:100%; min-height:84rpx; background:#f4f7f6; border-radius:16rpx; padding:18rpx 22rpx; font-size:28rpx; }
+input.field { height:84rpx; }
+.row, .between { display:flex; align-items:center; }
+.between { justify-content:space-between; }
+.empty { padding:76rpx 24rpx; text-align:center; color:#697f79; font-size:27rpx; }

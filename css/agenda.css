@@ -1,0 +1,110 @@
+#agenda {
+  max-height: min(60vh, 540px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c7d9d1 transparent;
+}
+#agenda .agenda-count {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#agenda .agenda-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+#agenda article { padding: 16px 5px; overflow-wrap: anywhere; }
+#agenda article + article { border-top: 1px solid var(--border); }
+#agenda .agenda-meta,
+#agenda .agenda-actions,
+#agenda .agenda-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+}
+#agenda .agenda-meta { justify-content: space-between; font-weight: 600; }
+#agenda .agenda-type { padding: 2px 8px; border-radius: 6px; color: var(--deep); background: var(--tint); }
+#agenda .reminder-card .agenda-type { color: #4761a0; background: #eff3ff; }
+#agenda .agenda-time { color: var(--muted); }
+#agenda .today { color: var(--amber); }
+#agenda .overdue { color: var(--red); }
+#agenda h3 { margin-top: 8px; font-size: 15px; line-height: 1.5; }
+#agenda .agenda-note { margin-top: 4px; color: var(--muted); font-size: 13px; }
+#agenda .reminder-card .agenda-note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#agenda .agenda-links { gap: 0 16px; margin-top: 4px; }
+#agenda a { display: inline-flex; align-items: center; min-height: 28px; font-size: 13px; }
+#agenda a:hover { text-decoration: underline; text-underline-offset: 3px; }
+#agenda .agenda-actions { margin-top: 10px; }
+#agenda button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#agenda button .icon { width: 15px; height: 15px; }
+#agenda button:first-child { margin-right: auto; color: var(--brand); background: var(--tint); font-weight: 600; }
+#agenda button:first-child:hover { color: white; background: var(--brand); }
+#agenda button:hover { color: var(--ink); background: var(--bg); }
+#agenda button:last-child:hover { color: var(--red); background: #fcf0ef; }
+#agendaToggle { display: none; }
+@media (max-width: 759px) {
+  #agendaToggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 32px;
+    padding: 0 10px;
+    color: var(--brand);
+    font-size: 13px;
+    vertical-align: middle;
+  }
+  #agendaToggle[aria-expanded=true] .icon { transform: rotate(180deg); }
+  #agenda { max-height: none; }
+  .schedule:has([aria-expanded=false]) #agenda article:first-of-type {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+  }
+  .schedule:has([aria-expanded=false]) #agenda .agenda-meta { display: contents; }
+  .schedule:has([aria-expanded=false]) #agenda .agenda-time { order: 1; flex: none; font-size: 12px; }
+  .schedule:has([aria-expanded=false]) #agenda .agenda-type { flex: none; font-size: 12px; }
+  .schedule:has([aria-expanded=false]) #agenda h3 {
+    margin: 0 auto 0 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 14px;
+  }
+  .schedule:has([aria-expanded=false]) #agenda :is(.agenda-note, .agenda-actions, .agenda-links, article + article) { display: none; }
+  #agenda .agenda-empty { flex-direction: row; padding: 0; }
+  #agenda .agenda-empty svg { width: 36px; height: 27px; }
+  #agenda a, #agenda button { min-height: 40px; }
+}
+@media (max-width: 374px) {
+  .schedule:has([aria-expanded=false]) #agenda article:first-of-type { flex-wrap: wrap; gap: 4px; }
+  .schedule:has([aria-expanded=false]) #agenda .agenda-time { margin-left: auto; }
+  .schedule:has([aria-expanded=false]) #agenda h3 { order: 2; width: 100%; }
+}
